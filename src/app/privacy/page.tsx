@@ -144,7 +144,11 @@ export default function PrivacyPage() {
               Under the Indian Digital Personal Data Protection (DPDP) Act 2023 and GDPR, enterprise clients and their end
               customers maintain the right to review, export, or permanently erase their personal records. Data purge
               requests submitted to our compliance desk are executed across primary databases and automated backups
-              within 7 business days.
+              within 7 business days, or can be verified directly on our{" "}
+              <Link href="/data-deletion" className="underline">
+                User Data Deletion Portal
+              </Link>
+              .
             </p>
           </section>
 
