@@ -153,7 +153,6 @@ export default function PipoVoicePage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.archIconBox}>
                 <BarChart3 size={22} />
@@ -173,7 +172,6 @@ export default function PipoVoicePage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.archIconBox}>
                 <Mic size={22} />
@@ -193,7 +191,6 @@ export default function PipoVoicePage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.23, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.archIconBox}>
                 <MessageSquare size={22} />
@@ -213,7 +210,6 @@ export default function PipoVoicePage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.archIconBox}>
                 <ShieldCheck size={22} />

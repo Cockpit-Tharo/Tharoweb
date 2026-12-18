@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppChatWidget from "@/components/WhatsAppChatWidget";
+import { siteConfig } from "@/data/siteConfig";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -94,7 +95,7 @@ const organizationSchema = {
     url: "https://tharo.tech/contact",
   },
   sameAs: [
-    "https://wa.me/919999999999",
+    `https://wa.me/${siteConfig.contact.whatsappNumber}`,
   ],
 };
 

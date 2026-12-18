@@ -22,33 +22,33 @@ import { pricingPlans, metaRateCards } from "@/data/pricing";
 
 const verticalDeployments = [
   {
-    title: "Dental Clinics & Healthcare",
-    icon: Stethoscope,
-    recommendedPlan: "Starter (Single Clinic) / Growth (Multi-Doctor)",
-    description: "Includes 32-tooth odontogram charting, multi-doctor calendar locking, automated 6-month hygiene recalls, and post-op care PDF delivery.",
-  },
-  {
     title: "Salons & Luxury Spas",
     icon: Scissors,
-    recommendedPlan: "Starter (Single Location) / Growth (Salon Chain)",
-    description: "Includes stylist column schedule, automated WhatsApp reminder pings with deposit links to eliminate no-shows, register POS, and loyalty tiers.",
+    recommendedPlan: "Pro (Single Location) / Ultra (Multi-Branch Chain)",
+    description: "Includes stylist column schedule, automated WhatsApp reminder pings with deposit links to eliminate no-shows, register billing, and loyalty packages.",
+  },
+  {
+    title: "Dental Clinics & Healthcare",
+    icon: Stethoscope,
+    recommendedPlan: "Pro (Single Clinic) / Ultra (Multi-Doctor)",
+    description: "Includes 32-tooth odontogram charting, multi-doctor calendar locking, automated 6-month hygiene recalls, and post-op care PDF delivery.",
   },
   {
     title: "Events & Hospitality",
     icon: Calendar,
-    recommendedPlan: "Growth / Enterprise Tier",
+    recommendedPlan: "Pro / Ultra Tier",
     description: "Dynamic 1-tap WhatsApp RSVPs, cryptographically signed digital QR entry passes, fast gate scanner app, and day-of-event schedule broadcasts.",
   },
   {
     title: "Real Estate Developers",
     icon: Building2,
-    recommendedPlan: "Growth / Enterprise Tier",
+    recommendedPlan: "Ultra / Custom Tier",
     description: "Master project tower inventory ledger, automated site-visit slot booking with executive assignment, and RERA construction milestone demand notices.",
   },
   {
     title: "Real Estate Brokers & CPs",
     icon: Home,
-    recommendedPlan: "Growth Tier",
+    recommendedPlan: "Pro / Ultra Tier",
     description: "Multi-developer inventory catalog search, 1-tap branded client WhatsApp proposal generation, and co-broking commission split tracking.",
   },
 ];
@@ -107,16 +107,12 @@ const pricingFaqs = [
     a: "Meta charges are billed directly to your corporate credit card in your official Meta Business Manager account with zero markup or hidden platform fees from us. We pass through wholesale rates directly.",
   },
   {
-    q: "What is included in the one-time turnkey setup fee?",
-    a: "Our engineering team handles full Meta Business verification, official Green Tick consultation, relational database setup, staff voice workflow configuration, and 5-day turnkey system deployment.",
-  },
-  {
-    q: "Are customer-initiated support conversations free?",
-    a: "Yes. Meta provides free messaging windows for customer service inquiries inside the standard 24-hour window, as well as a 72-hour completely free window for Click-to-WhatsApp ad leads.",
+    q: "How do standardized plans and modular add-ons work?",
+    a: "Pro (₹2,999/month) and Ultra (₹9,999/month) give you instant self-serve access with standardized seat and WhatsApp number limits. Optional module add-ons, top-ups, and custom integrations can be enabled later as your team grows.",
   },
   {
     q: "Can we upgrade our tier or add extra team seats later?",
-    a: "Yes. You can scale from Starter to Growth or Enterprise instantly without service interruptions or database migrations.",
+    a: "Yes. You can scale from Pro to Ultra or Custom Scale instantly without service interruptions or data migrations.",
   },
   {
     q: "Do our team members need technical coding skills to manage workflows?",
@@ -172,7 +168,6 @@ export default function PricingPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.7, delay: idx * 0.12, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.25 } }}
             >
               {plan.popular && <div className={styles.popularBadge}>Most Popular</div>}
               <h3>{plan.name}</h3>
@@ -281,7 +276,6 @@ export default function PricingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.65, delay: i * 0.09, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -5, transition: { duration: 0.22 } }}
                 >
                   <div className={styles.matrixIconWrap}>
                     <Icon size={22} />

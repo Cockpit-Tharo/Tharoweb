@@ -302,11 +302,20 @@ p { line-height: 1.65; }
 
 /* ============ GLOW BORDER (on hover) ============ */
 .glow-card {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 .glow-card:hover {
-  transform: translateY(-4px);
+  border-color: rgba(13, 59, 46, 0.3);
   box-shadow: var(--shadow-hover);
+}
+
+.animate-spin {
+  animation: tharoSpin 0.9s linear infinite;
+}
+
+@keyframes tharoSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* ============ BEIGE PAPER PATTERN UTILITY ============ */

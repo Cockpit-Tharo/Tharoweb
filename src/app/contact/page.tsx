@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import styles from "./page.module.css";
 import { ScrollableTabs } from "@/components/ScrollableTabs";
@@ -17,35 +19,132 @@ import {
   Calendar,
   Building2,
   Home,
-  Sparkles,
   Zap,
+  ArrowRight,
+  Loader2,
 } from "lucide-react";
 import { siteConfig } from "@/data/siteConfig";
 import { getAllSectors } from "@/data/sectors";
+import {
+  getSalesWorkspaceSlug,
+  mapSectorSlugToCoreVertical,
+  submitWebsiteLead,
+} from "@/lib/tharoCoreClient";
 
 const quickSectors = [
-  { name: "Dental Clinics", icon: Stethoscope },
-  { name: "Salons & Luxury Spas", icon: Scissors },
-  { name: "Events & RSVPs", icon: Calendar },
-  { name: "Real Estate Developers", icon: Building2 },
-  { name: "Real Estate Brokers", icon: Home },
+  { id: "salons", name: "Salons & Luxury Spas", icon: Scissors },
+  { id: "dental", name: "Dental Clinics", icon: Stethoscope },
+  { id: "events", name: "Events & RSVPs", icon: Calendar },
+  { id: "real-estate-developers", name: "Real Estate Developers", icon: Building2 },
+  { id: "real-estate-brokers", name: "Real Estate Brokers", icon: Home },
 ];
 
-export default function ContactPage() {
+const PLAN_LABELS: Record<string, string> = {
+  standard_pro: "Pro (₹2,999/month)",
+  pro: "Pro (₹2,999/month)",
+  starter: "Pro (₹2,999/month)",
+  enterprise: "Ultra (₹9,999/month)",
+  ultra: "Ultra (₹9,999/month)",
+  growth: "Ultra (₹9,999/month)",
+  custom: "Custom Deployment & Add-on Modules",
+};
+
+function ContactContent() {
   const sectors = getAllSectors();
+  const searchParams = useSearchParams();
+  const planParam = searchParams.get("plan") || "";
+  const sectorParam = searchParams.get("sector") || searchParams.get("vertical") || "";
+
+  const matchedInitialSector =
+    sectors.find(
+      (s) =>
+        s.id.toLowerCase() === sectorParam.toLowerCase() ||
+        s.name.toLowerCase() === sectorParam.toLowerCase()
+    )?.name || sectors[0].name;
+
+  const initialGoal =
+    planParam && PLAN_LABELS[planParam.toLowerCase()]
+      ? `Interested in ${PLAN_LABELS[planParam.toLowerCase()]} setup and onboarding`
+      : "";
+
+  const [contactName, setContactName] = useState("");
+  const [phone, setPhone] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [selectedSector, setSelectedSector] = useState(sectors[0].name);
-  const [customGoal, setCustomGoal] = useState("");
+  const [selectedSector, setSelectedSector] = useState(matchedInitialSector);
+  const [customGoal, setCustomGoal] = useState(initialGoal);
 
-  const generatedMessage = encodeURIComponent(
-    `Hi Tharo Technologies team! I am ${
-      businessName.trim() ? `from ${businessName.trim()}` : "interested in your services"
-    }. We are in the ${selectedSector} industry and want to explore WhatsApp automation for: ${
-      customGoal.trim() || "lead qualification, bookings, and ERP operations"
-    }.`
+  const [submitting, setSubmitting] = useState(false);
+  const [leadSubmitted, setLeadSubmitted] = useState<{
+    storedInCore: boolean;
+    waUrl: string;
+  } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const plainMessageText = `Hi Tharo Technologies team! I am ${
+    contactName.trim() || "interested in your platform"
+  }${businessName.trim() ? ` from ${businessName.trim()}` : ""}. We are in the ${selectedSector} industry and want to explore WhatsApp automation for: ${
+    customGoal.trim() || "bookings, CRM, and automated billing workflows"
+  }.`;
+
+  const directWhatsAppUrl = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(
+    plainMessageText
+  )}`;
+
+  const selectedCoreVertical = mapSectorSlugToCoreVertical(
+    sectors.find((s) => s.name === selectedSector)?.id || selectedSector
   );
+  const selfServeSignupHref = `/signup?vertical=${encodeURIComponent(selectedCoreVertical)}${
+    planParam ? `&plan=${encodeURIComponent(planParam)}` : ""
+  }`;
 
-  const directWhatsAppUrl = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${generatedMessage}`;
+  const handleSubmitInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15) {
+      setSubmitError("Enter a valid WhatsApp phone number (8 to 15 digits with country code).");
+      return;
+    }
+
+    setSubmitError(null);
+    setSubmitting(true);
+
+    const salesSlug = getSalesWorkspaceSlug();
+    if (!salesSlug) {
+      setLeadSubmitted({ storedInCore: false, waUrl: directWhatsAppUrl });
+      setSubmitting(false);
+      return;
+    }
+
+    try {
+      const fullLeadNote = `[Website /contact Inquiry] Contact: ${
+        contactName.trim() || "Visitor"
+      } | Business: ${businessName.trim() || "Not provided"} | Sector: ${selectedSector}${
+        planParam ? ` | Plan: ${PLAN_LABELS[planParam.toLowerCase()] || planParam}` : ""
+      } | Goal: ${customGoal.trim() || "General Demo"}`;
+
+      const res = await submitWebsiteLead(salesSlug, {
+        name: businessName.trim()
+          ? `${contactName.trim() || "Lead"} (${businessName.trim()})`
+          : contactName.trim() || "Website Visitor",
+        phone: digits,
+        message: fullLeadNote,
+      });
+
+      setLeadSubmitted({
+        storedInCore: true,
+        waUrl: res.waUrl || directWhatsAppUrl,
+      });
+    } catch {
+      // Fallback cleanly to direct WhatsApp handoff if backend sales slug is offline or pending
+      setLeadSubmitted({
+        storedInCore: false,
+        waUrl: directWhatsAppUrl,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <>
@@ -57,7 +156,7 @@ export default function ContactPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.75, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
           >
-            Let's talk <em className="italic-serif">numbers and flows.</em>
+            Let&apos;s talk <em className="italic-serif">numbers and flows.</em>
           </motion.h1>
 
           <motion.p
@@ -66,8 +165,8 @@ export default function ContactPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.75, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
           >
-            Connect directly with an engineer to audit your customer journey, review system requirements,
-            and design your custom WhatsApp automation.
+            Connect directly with an engineer to audit your customer journey, review system
+            requirements, and design your custom WhatsApp automation.
           </motion.p>
         </div>
       </section>
@@ -96,7 +195,9 @@ export default function ContactPage() {
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setSelectedSector(qs.name)}
-                  className={`${styles.quickSectorBtn} ${isSelected ? styles.quickSectorBtnActive : ""}`}
+                  className={`${styles.quickSectorBtn} ${
+                    isSelected ? styles.quickSectorBtnActive : ""
+                  }`}
                 >
                   <Icon size={14} />
                   <span>{qs.name}</span>
@@ -107,7 +208,7 @@ export default function ContactPage() {
         </motion.div>
 
         <div className={styles.contactGrid}>
-          {/* Left Column: Interactive WhatsApp Message Builder */}
+          {/* Left Column: Database-Connected Inquiry + WhatsApp Concierge */}
           <motion.div
             className={styles.builderCard}
             initial={{ opacity: 0, y: 24 }}
@@ -126,67 +227,142 @@ export default function ContactPage() {
                 />
               </div>
               <div>
-                <h3>Direct WhatsApp Concierge</h3>
-                <p>Customize your inquiry message and initiate an immediate conversation.</p>
+                <h3>Request Demo or Architecture Briefing</h3>
+                <p>Save your requirements directly to our engineering desk or chat immediately.</p>
               </div>
             </div>
 
-            <div className={styles.formGroup}>
-              <label htmlFor="businessName">Your Business Name</label>
-              <input
-                id="businessName"
-                type="text"
-                placeholder="e.g. Apex Living Real Estate, Dr. Mehta Dental Studio"
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                className={styles.input}
-              />
-            </div>
+            <form onSubmit={handleSubmitInquiry} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div className={styles.twoColFields}>
+                <div className={styles.formGroup}>
+                  <label htmlFor="contactName">Your Name</label>
+                  <input
+                    id="contactName"
+                    type="text"
+                    required
+                    placeholder="e.g. Riya Patel"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    className={styles.input}
+                  />
+                </div>
 
-            <div className={styles.formGroup}>
-              <label htmlFor="sectorSelect">Your Industry Sector</label>
-              <select
-                id="sectorSelect"
-                value={selectedSector}
-                onChange={(e) => setSelectedSector(e.target.value)}
-                className={styles.select}
+                <div className={styles.formGroup}>
+                  <label htmlFor="contactPhone">WhatsApp Phone Number</label>
+                  <input
+                    id="contactPhone"
+                    type="tel"
+                    required
+                    placeholder="e.g. +91 98200 12345"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className={styles.input}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label htmlFor="businessName">Your Business Name</label>
+                <input
+                  id="businessName"
+                  type="text"
+                  placeholder="e.g. Aura Luxury Salon, Dr. Mehta Dental Studio"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  className={styles.input}
+                />
+              </div>
+
+              <div className={styles.formGroup}>
+                <label htmlFor="sectorSelect">Your Industry Sector</label>
+                <select
+                  id="sectorSelect"
+                  value={selectedSector}
+                  onChange={(e) => setSelectedSector(e.target.value)}
+                  className={styles.select}
+                >
+                  {sectors.map((sec) => (
+                    <option key={sec.id} value={sec.name}>
+                      {sec.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label htmlFor="customGoal">Primary Workflow Goal</label>
+                <input
+                  id="customGoal"
+                  type="text"
+                  placeholder="e.g. Salon bookings, dental chair scheduling, automated reminders"
+                  value={customGoal}
+                  onChange={(e) => setCustomGoal(e.target.value)}
+                  className={styles.input}
+                />
+              </div>
+
+              <div className={styles.messagePreview}>
+                <span className={styles.previewLabel}>Inquiry summary preview:</span>
+                <p className={styles.previewText}>&ldquo;{plainMessageText}&rdquo;</p>
+              </div>
+
+              {submitError && <div className={styles.formFeedbackError}>{submitError}</div>}
+
+              {leadSubmitted && (
+                <div className={styles.formFeedbackSuccess}>
+                  <div>
+                    <CheckCircle2
+                      size={16}
+                      style={{ display: "inline", verticalAlign: "text-bottom", marginRight: "6px" }}
+                    />
+                    <strong>
+                      {leadSubmitted.storedInCore
+                        ? "Request saved to Tharo engineering inbox."
+                        : "Inquiry prepared for direct WhatsApp dispatch."}
+                    </strong>{" "}
+                    Our team responds promptly, or you can continue right now in WhatsApp.
+                  </div>
+                  <div>
+                    <a
+                      href={leadSubmitted.waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary"
+                      style={{ display: "inline-flex" }}
+                    >
+                      <MessageSquare size={16} /> Continue in WhatsApp
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-primary"
+                style={{ width: "100%", justifyContent: "center" }}
               >
-                {sectors.map((sec) => (
-                  <option key={sec.id} value={sec.name}>
-                    {sec.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {submitting ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" /> Submitting Request...
+                  </>
+                ) : (
+                  <>
+                    <MessageSquare size={17} /> Request Live Walkthrough
+                  </>
+                )}
+              </button>
+            </form>
 
-            <div className={styles.formGroup}>
-              <label htmlFor="customGoal">Primary Workflow Goal</label>
-              <input
-                id="customGoal"
-                type="text"
-                placeholder="e.g. Odontogram records, stylist bookings, dynamic QR passes, tower sales"
-                value={customGoal}
-                onChange={(e) => setCustomGoal(e.target.value)}
-                className={styles.input}
-              />
+            <div className={styles.selfServeCallout}>
+              <span className={styles.selfServeText}>
+                Ready to start on your own and connect WhatsApp now?
+              </span>
+              <Link href={selfServeSignupHref} className={styles.selfServeLink}>
+                <span>Create Workspace</span>
+                <ArrowRight size={14} />
+              </Link>
             </div>
-
-            <div className={styles.messagePreview}>
-              <span className={styles.previewLabel}>Auto-generated message preview:</span>
-              <p className={styles.previewText}>
-                &ldquo;Hi Tharo Technologies team! I am {businessName.trim() ? `from ${businessName.trim()}` : "interested in your services"}. We are in the {selectedSector} industry and want to explore WhatsApp automation for: {customGoal.trim() || "lead qualification, bookings, and ERP operations"}.&rdquo;
-              </p>
-            </div>
-
-            <a
-              href={directWhatsAppUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary"
-              style={{ width: "100%", justifyContent: "center" }}
-            >
-              <MessageSquare size={18} /> Launch WhatsApp Conversation
-            </a>
           </motion.div>
 
           {/* Right Column: Information & Timeline */}
@@ -295,7 +471,8 @@ export default function ContactPage() {
               <span>Direct Engineering Access</span>
             </div>
             <p className={styles.guaranteeDesc}>
-              You speak directly with the architects who configure your system and software integrations, not outsourced sales agents.
+              You speak directly with the architects who configure your system and software
+              integrations, not outsourced sales agents.
             </p>
           </motion.div>
 
@@ -311,7 +488,8 @@ export default function ContactPage() {
               <span>Data Sovereignty &amp; NDA</span>
             </div>
             <p className={styles.guaranteeDesc}>
-              Your customer phone numbers, transactional catalogs, and internal ledger schemas remain isolated in your dedicated tenant instance.
+              Your customer phone numbers, transactional catalogs, and internal ledger schemas
+              remain isolated in your dedicated workspace instance.
             </p>
           </motion.div>
 
@@ -327,11 +505,20 @@ export default function ContactPage() {
               <span>5-Day Delivery Guarantee</span>
             </div>
             <p className={styles.guaranteeDesc}>
-              If your core WhatsApp automation workflows and official Meta credentials are not operational within 5 business days, we refund your setup fee.
+              If your core WhatsApp automation workflows and official Meta credentials are not
+              operational within 5 business days, we refund your setup fee.
             </p>
           </motion.div>
         </div>
       </section>
     </>
+  );
+}
+
+export default function ContactPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight: "60vh" }} />}>
+      <ContactContent />
+    </Suspense>
   );
 }

@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/hero-lab"],
+      disallow: ["/api/", "/hero-lab", "/onboarding", "/connect-whatsapp"],
     },
     sitemap: "https://tharo.tech/sitemap.xml",
   };

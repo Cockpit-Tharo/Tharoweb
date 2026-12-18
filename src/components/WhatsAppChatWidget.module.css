@@ -50,33 +50,6 @@
   background: #008069;
 }
 
-/* Unread Badge */
-.notificationBadge {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #E53935;
-  color: #ffffff;
-  font-family: monospace;
-  font-size: 0.72rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(229, 57, 53, 0.4);
-  animation: badgePop 0.3s ease-out;
-}
-
-@keyframes badgePop {
-  0% { transform: scale(0.92); opacity: 0; }
-  80% { transform: scale(1.15); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
 /* Chat Popup Window */
 .chatWindow {
   position: absolute;
@@ -126,15 +99,66 @@
   flex-shrink: 0;
 }
 
-.onlineIndicator {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #25D366;
-  border: 2px solid #ffffff;
+.quickLeadForm {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.quickLeadInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(22, 22, 22, 0.14);
+  background: #fdfcf8;
+  font-size: 0.8rem;
+  color: #111b21;
+}
+
+.quickLeadInput:focus {
+  outline: none;
+  border-color: #008069;
+  background: #ffffff;
+}
+
+.quickLeadSubmit {
+  height: 36px;
+  border-radius: 8px;
+  background: #008069;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.quickLeadSubmit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.liveReplyRow {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.visitorBubble {
+  align-self: flex-end;
+  max-width: 85%;
+  background: #d9fdd3;
+  color: #111b21;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px 0 10px 10px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
 }
 
 .profileInfo {

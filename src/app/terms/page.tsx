@@ -34,9 +34,9 @@ export default function TermsPage() {
             <p className={styles.paragraph}>
               These Terms of Service govern the architecture, implementation, and ongoing software operation
               provided by Tharo Technologies LLP (&quot;Tharo&quot;) to your commercial entity (&quot;Client&quot;).
-              Services include custom WhatsApp Business API setup, PostgreSQL database schema creation, multi-seat
-              shared WhatsApp inboxes, sector workflows (e.g. odontogram charts, salon stylist schedules, RERA site visit passes),
-              and Pipo AI voice parsing infrastructure.
+              Services include official Meta WhatsApp Business API &amp; Coexistence setup, isolated workspace provisioning,
+              multi-seat shared WhatsApp inboxes, sector workflows (such as salon stylist schedules, dental clinical records,
+              RERA site visit passes), and Pipo AI voice parsing infrastructure.
             </p>
           </section>
 
@@ -101,7 +101,7 @@ export default function TermsPage() {
               All customer records, patient clinical histories, property buyer contact profiles, and transactional
               ledgers generated through the platform remain the 100% exclusive property of the Client. Tharo claims
               zero ownership, license, or proprietary rights over client operational data. Upon service termination,
-              Tharo provides a full raw PostgreSQL data export within 48 hours.
+              Tharo provides a full structured workspace data export within 48 hours.
             </p>
           </section>
 

@@ -1,15 +1,34 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./WhatsAppChatWidget.module.css";
 import { siteConfig } from "@/data/siteConfig";
-import { MessageSquare, X, ArrowUpRight, CheckCheck, Send } from "lucide-react";
+import { MessageSquare, X, ArrowUpRight, Send, Loader2 } from "lucide-react";
+import {
+  CoreWidgetMessage,
+  fetchWidgetMessages,
+  getSalesWorkspaceSlug,
+  sendWidgetMessage,
+  startWidgetSession,
+} from "@/lib/tharoCoreClient";
+
+const WIDGET_TOKEN_KEY = "tharo_site_widget_token";
 
 export default function WhatsAppChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [hasOpened, setHasOpened] = useState(false);
   const [currentTime, setCurrentTime] = useState("10:30 AM");
+
+  const [visitorName, setVisitorName] = useState("");
+  const [visitorPhone, setVisitorPhone] = useState("");
+  const [initialQuestion, setInitialQuestion] = useState("");
+  const [visitorToken, setVisitorToken] = useState<string | null>(null);
+  const [messages, setMessages] = useState<CoreWidgetMessage[]>([]);
+  const [replyText, setReplyText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [widgetNotice, setWidgetNotice] = useState<string | null>(null);
+
+  const salesSlug = getSalesWorkspaceSlug();
 
   useEffect(() => {
     const updateTime = () => {
@@ -23,6 +42,42 @@ export default function WhatsAppChatWidget() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem(WIDGET_TOKEN_KEY);
+    if (!saved) return;
+    const t = setTimeout(() => setVisitorToken(saved), 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const syncMessages = useCallback(async () => {
+    if (!salesSlug || !visitorToken || !isOpen) return;
+    try {
+      const res = await fetchWidgetMessages(salesSlug, visitorToken);
+      setMessages(res.messages || []);
+    } catch {
+      // Clear expired widget token cleanly
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(WIDGET_TOKEN_KEY);
+      }
+      setVisitorToken(null);
+    }
+  }, [salesSlug, visitorToken, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !visitorToken || !salesSlug) return;
+    const initialSync = setTimeout(() => {
+      void syncMessages();
+    }, 0);
+    const timer = setInterval(() => {
+      void syncMessages();
+    }, 6000);
+    return () => {
+      clearTimeout(initialSync);
+      clearInterval(timer);
+    };
+  }, [isOpen, visitorToken, salesSlug, syncMessages]);
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -34,53 +89,102 @@ export default function WhatsAppChatWidget() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  const toggleOpen = () => {
-    setIsOpen((prev) => !prev);
-    if (!hasOpened) setHasOpened(true);
-  };
-
   const chips = [
     {
-      label: "Book a Live Demo",
-      text: "Hi Tharo Technologies team, I would like to book a live demo of your WhatsApp operating system.",
+      label: "Salon OS & Demo",
+      text: "Hi Tharo Technologies team, I want to see a live Salon OS WhatsApp demo.",
     },
     {
-      label: "Ask About Pricing & Tiers",
-      text: "Hi Tharo Technologies team, I want to understand pricing and implementation timelines for my business.",
+      label: "Pro & Ultra Pricing",
+      text: "Hi Tharo Technologies team, I want to understand Pro & Ultra plans for my business.",
     },
     {
-      label: "ERP & Workflow Automation",
-      text: "Hi Tharo Technologies team, can you explain how your custom ERP and WhatsApp automation works?",
+      label: "WhatsApp Coexistence Setup",
+      text: "Hi Tharo Technologies team, can I connect my existing WhatsApp Business number?",
     },
   ];
 
   const handleChipClick = (msgText: string) => {
-    const targetUrl = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(msgText)}`;
+    if (salesSlug && !visitorToken) {
+      setInitialQuestion(msgText);
+      return;
+    }
+    const targetUrl = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(
+      msgText
+    )}`;
     window.open(targetUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const handleStartLiveChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!salesSlug || busy) return;
+    const digits = visitorPhone.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15) {
+      setWidgetNotice("Enter an 8 to 15 digit WhatsApp number.");
+      return;
+    }
+    setWidgetNotice(null);
+    setBusy(true);
+    try {
+      const res = await startWidgetSession(salesSlug, {
+        name: visitorName.trim() || "Website Visitor",
+        phone: digits,
+        message: initialQuestion.trim() || "Interested in Tharo OS",
+      });
+      setVisitorToken(res.visitorToken);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(WIDGET_TOKEN_KEY, res.visitorToken);
+      }
+      await fetchWidgetMessages(salesSlug, res.visitorToken).then((r) =>
+        setMessages(r.messages || [])
+      );
+      setInitialQuestion("");
+    } catch {
+      const targetUrl = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(
+        initialQuestion.trim() || siteConfig.contact.whatsappDefaultMessage
+      )}`;
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!salesSlug || !visitorToken || !replyText.trim() || busy) return;
+    const content = replyText.trim();
+    setBusy(true);
+    try {
+      await sendWidgetMessage(salesSlug, visitorToken, content);
+      setReplyText("");
+      await syncMessages();
+    } catch {
+      setWidgetNotice("Could not send message right now.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <div className={styles.widgetContainer}>
-      {/* Chat Popup Window */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
             className={styles.chatWindow}
-            initial={{ opacity: 0, scale: 0.88, y: 16 }}
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.88, y: 16 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
           >
-            {/* Header */}
+            {/* Header (Zero green online dots or clutter) */}
             <div className={styles.windowHeader}>
               <div className={styles.headerProfile}>
                 <div className={styles.avatar}>
                   <MessageSquare size={20} color="#008069" />
-                  <span className={styles.onlineIndicator} />
                 </div>
                 <div className={styles.profileInfo}>
                   <div className={styles.profileNameRow}>
-                    <span className={styles.profileName}>{siteConfig.brandName} Systems</span>
+                    <span className={styles.profileName}>{siteConfig.brandName}</span>
                     <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
                       <circle cx="8" cy="8" r="8" fill="#ffffff" />
                       <path
@@ -92,7 +196,7 @@ export default function WhatsAppChatWidget() {
                       />
                     </svg>
                   </div>
-                  <span className={styles.profileStatus}>Typically replies in 2 minutes</span>
+                  <span className={styles.profileStatus}>Engineering &amp; Onboarding Desk</span>
                 </div>
               </div>
               <button
@@ -111,11 +215,14 @@ export default function WhatsAppChatWidget() {
 
               <div className={styles.bubbleContainer}>
                 <svg viewBox="0 0 8 13" className={styles.bubbleTail}>
-                  <path fill="#ffffff" d="M1.533 3.568L8 12.193V0H2.812C1.042 0 .474 1.769 1.533 3.568z" />
+                  <path
+                    fill="#ffffff"
+                    d="M1.533 3.568L8 12.193V0H2.812C1.042 0 .474 1.769 1.533 3.568z"
+                  />
                 </svg>
                 <div className={styles.messageBubble}>
                   <p className={styles.messageText}>
-                    Hello. We build and maintain custom WhatsApp operating systems for Indian businesses. How can we help automate your workflow today?
+                    Hello. Ask about Salon OS, WhatsApp Business Coexistence onboarding, or pricing.
                   </p>
                   <div className={styles.messageMeta}>
                     <span>{currentTime}</span>
@@ -123,21 +230,94 @@ export default function WhatsAppChatWidget() {
                 </div>
               </div>
 
-              {/* Quick Inquiry Chips */}
-              <div className={styles.chipsContainer}>
-                <span className={styles.chipsLabel}>Suggested inquiries:</span>
-                {chips.map((chip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className={styles.chipBtn}
-                    onClick={() => handleChipClick(chip.text)}
-                  >
-                    <span>{chip.label}</span>
-                    <ArrowUpRight size={13} />
+              {messages.map((m, i) =>
+                m.direction === "inbound" ? (
+                  <div key={m._id || i} className={styles.visitorBubble}>
+                    {m.content}
+                  </div>
+                ) : (
+                  <div key={m._id || i} className={styles.bubbleContainer}>
+                    <div className={styles.messageBubble}>
+                      <p className={styles.messageText}>{m.content}</p>
+                    </div>
+                  </div>
+                )
+              )}
+
+              {!visitorToken && (
+                <div className={styles.chipsContainer}>
+                  <span className={styles.chipsLabel}>Quick topics:</span>
+                  {chips.map((chip, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={styles.chipBtn}
+                      onClick={() => handleChipClick(chip.text)}
+                    >
+                      <span>{chip.label}</span>
+                      <ArrowUpRight size={13} />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {salesSlug && !visitorToken && (
+                <form onSubmit={handleStartLiveChat} className={styles.quickLeadForm}>
+                  <input
+                    type="text"
+                    placeholder="Your name"
+                    value={visitorName}
+                    onChange={(e) => setVisitorName(e.target.value)}
+                    className={styles.quickLeadInput}
+                  />
+                  <input
+                    type="tel"
+                    required
+                    placeholder="WhatsApp number (+91...)"
+                    value={visitorPhone}
+                    onChange={(e) => setVisitorPhone(e.target.value)}
+                    className={styles.quickLeadInput}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Question or business type"
+                    value={initialQuestion}
+                    onChange={(e) => setInitialQuestion(e.target.value)}
+                    className={styles.quickLeadInput}
+                  />
+                  {widgetNotice && (
+                    <span style={{ fontSize: "0.72rem", color: "#991b1b" }}>{widgetNotice}</span>
+                  )}
+                  <button type="submit" disabled={busy} className={styles.quickLeadSubmit}>
+                    {busy ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Send size={13} />
+                    )}
+                    <span>Start Conversation</span>
                   </button>
-                ))}
-              </div>
+                </form>
+              )}
+
+              {salesSlug && visitorToken && (
+                <form onSubmit={handleSendReply} className={styles.liveReplyRow}>
+                  <input
+                    type="text"
+                    placeholder="Type a follow-up..."
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    className={styles.quickLeadInput}
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy || !replyText.trim()}
+                    className={styles.quickLeadSubmit}
+                    style={{ padding: "0 0.75rem", flexShrink: 0 }}
+                  >
+                    <Send size={13} />
+                  </button>
+                </form>
+              )}
             </div>
 
             {/* Action Footer */}
@@ -149,21 +329,19 @@ export default function WhatsAppChatWidget() {
                 className={styles.startChatCta}
               >
                 <Send size={15} />
-                <span>Start WhatsApp Chat</span>
+                <span>Message on WhatsApp</span>
               </a>
-              <span className={styles.footerNote}>
-                Official Meta Cloud API Infrastructure
-              </span>
+              <span className={styles.footerNote}>Official Meta Cloud API Infrastructure</span>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Floating Trigger Button */}
+      {/* Floating Trigger Button (Zero artificial notification dots) */}
       <button
         type="button"
         className={`${styles.triggerBtn} ${isOpen ? styles.triggerActive : ""}`}
-        onClick={toggleOpen}
+        onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? "Close WhatsApp chat" : "Open WhatsApp chat"}
       >
         <AnimatePresence mode="wait">
@@ -180,9 +358,9 @@ export default function WhatsAppChatWidget() {
           ) : (
             <motion.div
               key="chat"
-              initial={{ scale: 0.6, opacity: 0 }}
+              initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.6, opacity: 0 }}
+              exit={{ scale: 0.8, opacity: 0 }}
               transition={{ duration: 0.15 }}
             >
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
@@ -194,11 +372,6 @@ export default function WhatsAppChatWidget() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Unread dot when unopened */}
-        {!isOpen && !hasOpened && (
-          <span className={styles.notificationBadge}>1</span>
-        )}
       </button>
     </div>
   );

@@ -176,7 +176,6 @@ export default function AboutPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.65, delay: i * 0.12, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -6, transition: { duration: 0.25 } }}
                 >
                   <div className={styles.pillarHeader}>
                     <span className={styles.pillarNum}>{pillar.number}</span>
@@ -222,7 +221,6 @@ export default function AboutPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.6, delay: (idx % 2) * 0.12, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -4, transition: { duration: 0.2 } }}
               >
                 <div className={styles.cmdNumRow}>
                   <span className={styles.cmdNumber}>{cmd.number}</span>
@@ -265,7 +263,6 @@ export default function AboutPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.65, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -5, transition: { duration: 0.22 } }}
                 >
                   <div className={styles.techTopRow}>
                     <div className={styles.techIconWrap}>
@@ -369,7 +366,6 @@ export default function AboutPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.6, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -4, transition: { duration: 0.2 } }}
               >
                 <h3 className={styles.valueTitle}>{val.title}</h3>
                 <p className={styles.valueDesc}>{val.description}</p>

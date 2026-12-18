@@ -1,11 +1,11 @@
 # THARO TECHNOLOGIES | MASTER CONTEXT & SYSTEM BLUEPRINT
-> **Status:** Production Ready (`v1.1.0`)  
+> **Status:** Production Ready (`v1.2.0`)  
 > **Brand / Domain:** [Tharo.tech](https://tharo.tech) (Tharo Technologies LLP)  
 > **Primary Contact:** `cockpit@tharo.tech`  
 > **Repository:** `uncomplic8` / `tharo-web`  
-> **Framework:** Next.js 16 (App Router) · React 19 · TypeScript 5 · Vanilla CSS Modules · Framer Motion 13 · Lenis Smooth Scroll  
+> **Framework:** Next.js 16 (App Router) · React 19 · TypeScript 5 · Vanilla CSS Modules · Framer Motion 12 · Lenis Smooth Scroll  
 > **Author & Architect:** Himank Lalani  
-> **Last Updated:** November 16, 2026
+> **Last Updated:** December 18, 2026
 
 ---
 
@@ -95,33 +95,45 @@ Next.js 16.0.7 (App Router, Turbopack, React Server Components)
 ## 5. Complete Sitemap & Routing
 
 - `/` - Homepage (Hardware boot preloader, WhatsApp hero console, system anatomy, Flow Transformer, Integration Matrix, Stackflow cards, ROI Calculator, testimonials docket, FAQ, footer).
+- `/signup` & `/login` - Unified SaaS account creation, sign-in, TOTP 2FA verification, Smart-Match pending workspace invites, and `.tharo.tech` workspace switcher.
+- `/onboarding` - Vertical OS selector (flagship Salon & Spa OS launch plus additional verticals) and standardized Plan & Pay flow (`Pro` ₹2,999/month, `Ultra` ₹9,999/month) via `tharo-core` Cashfree checkout with order status polling.
+- `/connect-whatsapp` - Official Meta Embedded Signup v5 portal (Coexistence and Cloud API auto-detection, CoEx Pre-Flight Checklist, 24-hour message history sync, and pending-credentials fallback alert).
+- `/api/core/[...path]` - Dynamic server-side Next.js API proxy forwarding `/api/core/*` requests to `KERNEL_API_URL` (`tharo-core/kernel-os`), preserving multi-header `Set-Cookie` SSO tokens and returning clean JSON `503` when upstream DNS/backend is offline.
 - `/platform` - Core Engine, Smart Bridge, and Data Sovereignty.
 - `/solutions` - Vertical solutions directory.
-- `/solutions/[sector]` - 14 dynamic sector landing pages:
-  - `dental-clinics`, `luxury-salons`, `dermatology`, `fitness-studios`, `ivf-centers`, `physiotherapy`, `diagnostic-labs`, `pet-care`, `fine-dining`, `real-estate`, `b2b-distributors`, `logistics-courier`, `educational-institutes`, `car-detailing`.
+- `/solutions/[sector]` - 14 dynamic sector landing pages with sector-aware `/signup?sector=...` and `/contact?sector=...` funnels:
+  - `dental`, `salons`, `dermatology`, `fitness`, `ivf`, `physiotherapy`, `labs`, `petcare`, `restaurants`, `real-estate`, `distributors`, `logistics`, `education`, `cardetailing`.
 - `/pipo-voice` - Pipo AI Voice Simulator.
-- `/pricing` - Transparent pricing tiers & ROI model.
+- `/pricing` - Standardized pricing tiers (`Pro` ₹2,999/month, `Ultra` ₹9,999/month, `Custom Scale` via consultation) & ROI model.
 - `/pricing/meta-charges` - Dedicated breakdown of direct wholesale Meta messaging costs (0% markup guarantee).
 - `/about` - Studio history, team, and Mumbai headquarters.
-- `/contact` - Inbound contact form, WhatsApp launcher, and coordinates.
-- `/privacy` - Comprehensive data isolation & privacy policy.
+- `/contact` - Inbound contact form synced live to `tharo-core` CRM leads (`POST /api/core/widget/:slug/lead`), query-aware `?plan=` & `?sector=`, WhatsApp launcher, and coordinates.
+- `/privacy` - Isolated multi-tenant architecture, nightly encrypted Cloudflare R2 offsite backup summary, and privacy policy.
 - `/terms` - Terms of service & commercial agreement.
+- `/data-deletion` - Meta App Review user data deletion instructions and status verification flow.
 - `/not-found` - Custom architectural 404 error page.
-- `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`.
+- `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest` (`robots.ts` disallows `/api/`, `/hero-lab`, `/onboarding`, `/connect-whatsapp`).
 
 ---
 
-## 6. Deployment Guide (Vercel & Hostinger)
+## 6. Deployment Guide (Vercel, Hostinger & tharo-core Integration)
 
-- **Platform:** Vercel (Edge Network)
+- **Platform:** Vercel (Edge Network) + `tharo-core` (`kernel-os` on Render, MongoDB Atlas, nightly Cloudflare R2 backup workflows)
 - **Node Version:** `20.x` or higher
 - **Build Command:** `next build`
 - **Output:** `.next`
 - **Environment Variables:**
+  - `KERNEL_API_URL`: Backend proxy target for `/api/core/[...path]` (e.g. `https://api.tharo.tech`)
+  - `NEXT_PUBLIC_API_URL`: Public `tharo-core` API base (`https://api.tharo.tech`)
+  - `NEXT_PUBLIC_APP_BASE_URL`: Operational workspace origin (`https://app.tharo.tech`)
+  - `NEXT_PUBLIC_VERTICAL_HOSTS`: JSON map of vertical subdomains (e.g. `{"salon":"salon.tharo.tech"}`)
   - `NEXT_PUBLIC_SITE_URL`: `https://tharo.tech`
   - `NEXT_PUBLIC_CONTACT_EMAIL`: `cockpit@tharo.tech`
-  - `NEXT_PUBLIC_WHATSAPP_NUMBER`: Destination WhatsApp number
-- **DNS Configuration (Hostinger to Vercel):**
+  - `NEXT_PUBLIC_WHATSAPP_NUMBER`: Official destination WhatsApp number
+  - `NEXT_PUBLIC_WHATSAPP_FORMATTED`: Human-readable WhatsApp display number
+  - `NEXT_PUBLIC_THARO_SALES_WORKSPACE_SLUG`: Target workspace slug in `tharo-core` for `/contact` and widget CRM leads
+- **DNS Configuration (Hostinger to Vercel & Render):**
   - A Record: Name `@` -> Value `216.198.79.1` (TTL: `3600`)
   - CNAME Record: Name `www` -> Value `cname.vercel-dns.com` (TTL: `3600`)
-  - Automatic 308 redirect from `www.tharo.tech` to `https://tharo.tech`.
+  - Automatic 308 redirect from `www.tharo.tech` to `https://tharo.tech`
+  - Wildcard / vertical subdomains (`salon.tharo.tech`, `app.tharo.tech`, `api.tharo.tech`) share `.tharo.tech` HttpOnly SSO session cookies issued by `kernel-os`.

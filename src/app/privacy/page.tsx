@@ -67,16 +67,16 @@ export default function PrivacyPage() {
               <li className={styles.bulletItem}>
                 <CheckCircle2 size={16} className={styles.bulletIcon} />
                 <span>
-                  <strong>Operational Ledger Data:</strong> Appointment slot reservations, patient/client intake
-                  responses, inventory SKU counts, order addresses, and dispatch statuses stored in your isolated
-                  PostgreSQL database schema.
+                  <strong>Operational Ledger Data:</strong> Appointment slot reservations, patient or client intake
+                  responses, inventory counts, order addresses, and dispatch statuses stored inside your isolated
+                  workspace collection.
                 </span>
               </li>
               <li className={styles.bulletItem}>
                 <CheckCircle2 size={16} className={styles.bulletIcon} />
                 <span>
-                  <strong>Voice Note Transcripts:</strong> Audio recordings submitted by authorized staff via WhatsApp
-                  for Pipo AI voice parsing are processed transiently into structured SQL operations and are not
+                  <strong>Voice Note Transcripts:</strong> Audio recordings submitted by authorized staff
+                  for Pipo AI voice parsing are processed transiently into structured workspace actions and are not
                   retained for public model training.
                 </span>
               </li>
@@ -86,13 +86,13 @@ export default function PrivacyPage() {
           <section className={styles.sectionBlock}>
             <h2 className={styles.sectionTitle}>
               <span className={styles.sectionNum}>03</span>
-              <span>Multi-Tenant Database Isolation &amp; Security</span>
+              <span>Multi-Tenant Workspace Isolation, Encryption &amp; Offsite Backups</span>
             </h2>
             <p className={styles.paragraph}>
-              All operational records are hosted in high-availability relational databases configured with strict
-              Row-Level Security (RLS). Each enterprise tenant operates within isolated schemas with cryptographically
-              separated access credentials. Data at rest is encrypted using AES-256 standards, and all webhooks
-              and API traffic require valid SHA-256 HMAC signature verification.
+              All operational records are hosted inside isolated multi-tenant workspace boundaries with strict
+              server-enforced tenant scoping on every query. Integration tokens and business credentials are encrypted
+              at rest, webhooks require valid cryptographic signature verification, and automated nightly encrypted
+              backup snapshots are stored cleanly on separate offsite object storage (Cloudflare R2).
             </p>
           </section>
 
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
                 <CheckCircle2 size={16} className={styles.bulletIcon} />
                 <span>
                   <strong>Immediate 1-Tap Opt-Out:</strong> Promotional broadcasts include standardized STOP keywords
-                  that instantly mark the recipient as unsubscribed in your PostgreSQL database, halting further automated pings.
+                  that instantly mark the recipient as unsubscribed in your workspace contact ledger, halting further automated pings.
                 </span>
               </li>
             </ul>

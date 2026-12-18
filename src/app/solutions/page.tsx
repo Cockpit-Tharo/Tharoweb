@@ -234,7 +234,6 @@ export default function SolutionsIndex() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.55, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -6 }}
                 style={{ display: "flex", flex: 1 }}
               >
                 <Link href={`/solutions/${sector.id}`} className={styles.flagshipCard}>
@@ -289,7 +288,6 @@ export default function SolutionsIndex() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: (i % 3) * 0.07, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -5 }}
               style={{ display: "flex", flex: 1 }}
             >
               <Link href={`/solutions/${sector.id}`} className={styles.standardCard}>

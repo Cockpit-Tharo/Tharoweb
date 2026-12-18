@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./Navbar.module.css";
-import { ChevronDown, MessageSquare, Menu, X, ArrowRight, Sparkles } from "lucide-react";
+import { ChevronDown, MessageSquare, Menu, X, ArrowRight, Sparkles, User } from "lucide-react";
 import { siteConfig } from "@/data/siteConfig";
 import { getFeaturedNavSectors } from "@/data/sectors";
 import NeubrutalismButton from "./NeubrutalismButton";
@@ -16,8 +16,30 @@ export default function Navbar() {
   const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSolutionsOpen, setMobileSolutionsOpen] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
   const pathname = usePathname();
   const featuredSectors = getFeaturedNavSectors();
+
+  useEffect(() => {
+    const syncAuth = () => {
+      if (typeof window !== "undefined") {
+        setHasSession(
+          Boolean(
+            window.localStorage.getItem("tharo_user_email") ||
+              window.localStorage.getItem("tharo_jwt_token")
+          )
+        );
+      }
+    };
+    const initTimer = setTimeout(syncAuth, 0);
+    window.addEventListener("tharo:auth_changed", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      clearTimeout(initTimer);
+      window.removeEventListener("tharo:auth_changed", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -27,8 +49,11 @@ export default function Navbar() {
 
   // Close mobile menu on page navigation
   useEffect(() => {
-    setMobileMenuOpen(false);
-    setMobileSolutionsOpen(false);
+    const closeTimer = setTimeout(() => {
+      setMobileMenuOpen(false);
+      setMobileSolutionsOpen(false);
+    }, 0);
+    return () => clearTimeout(closeTimer);
   }, [pathname]);
 
   // Prevent background scrolling when mobile menu is open
@@ -147,6 +172,16 @@ export default function Navbar() {
               label="Our Creative Side"
               size="compact"
             />
+
+            <Link
+              href={hasSession ? "/connect-whatsapp" : "/login"}
+              className={`${styles.navLink} ${
+                pathname === "/login" || pathname === "/connect-whatsapp" ? styles.activeNavLink : ""
+              }`}
+            >
+              <User size={13} />
+              <span>{hasSession ? "Workspace" : "Sign In"}</span>
+            </Link>
 
             <Link
               href={siteConfig.navigation.actions.primaryCta.href}
@@ -280,6 +315,18 @@ export default function Navbar() {
                 ))}
 
                 <div className={styles.mobileDivider} />
+
+                <Link
+                  href={hasSession ? "/connect-whatsapp" : "/login"}
+                  className={`${styles.mobileNavLink} ${
+                    pathname === "/login" || pathname === "/connect-whatsapp"
+                      ? styles.mobileActiveLink
+                      : ""
+                  }`}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {hasSession ? "Open Workspace & WhatsApp" : "Workspace Sign In"}
+                </Link>
 
                 {/* Mobile CTA */}
                 <Link

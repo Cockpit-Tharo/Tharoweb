@@ -94,6 +94,11 @@ export default function Footer() {
                   Meta Charges &amp; 0% Markup
                 </Link>
               </li>
+              <li>
+                <Link href="/connect-whatsapp" className={styles.navLink}>
+                  Connect WhatsApp (Meta)
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -116,6 +121,16 @@ export default function Footer() {
                   <span>Our Creative Side</span>
                   <Sparkles size={13} className={styles.creativeSparkle} />
                 </a>
+              </li>
+              <li>
+                <Link href="/signup" className={styles.navLink}>
+                  Create Workspace
+                </Link>
+              </li>
+              <li>
+                <Link href="/login" className={styles.navLink}>
+                  Workspace Sign In
+                </Link>
               </li>
               <li>
                 <Link href="/contact" className={styles.navLink}>
@@ -168,6 +183,10 @@ export default function Footer() {
               <span className={styles.legalDivider}>·</span>
               <Link href="/terms" className={styles.legalLink}>
                 Terms of Service
+              </Link>
+              <span className={styles.legalDivider}>·</span>
+              <Link href="/data-deletion" className={styles.legalLink}>
+                Data Deletion
               </Link>
             </div>
           </div>

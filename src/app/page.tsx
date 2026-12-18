@@ -217,8 +217,8 @@ export default function Home() {
                 How pricing works: You pay for our system, rest Meta charges you per message you send at 0% markup.
               </CinematicSubhead>
               <div className={styles.ctaBtns}>
-                <Link href="/contact" className="btn-primary">Book a Free Demo</Link>
-                <Link href="/pricing" className="btn-secondary">View Pricing</Link>
+                <Link href="/signup" className="btn-primary">Start Your Workspace</Link>
+                <Link href="/contact" className="btn-secondary">Book a Free Demo</Link>
               </div>
             </div>
 
@@ -230,10 +230,10 @@ export default function Home() {
                 status="Receipt settled"
                 orderNumber="TH-2026"
                 date="12 Nov 2026"
-                customer="Growth Clinic"
-                paymentMethod="Direct Meta + UPI"
+                customer="Aura Salon Studio"
+                paymentMethod="Direct Meta + Cashfree"
                 items={[
-                  { name: "Tharo Growth Plan", qty: 1, price: 9999 },
+                  { name: "Tharo Ultra Plan", qty: 1, price: 9999 },
                   { name: "Meta Messages (At Cost)", qty: 1, price: 1200 },
                 ]}
                 taxRate={0}

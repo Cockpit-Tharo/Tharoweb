@@ -33,6 +33,16 @@ export interface SiteConfig {
   };
 }
 
+const configuredWhatsappNumber =
+  (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "919999999999").replace(/\D/g, "") ||
+  "919999999999";
+
+const configuredWhatsappFormatted =
+  process.env.NEXT_PUBLIC_WHATSAPP_FORMATTED || "+91 99999 99999";
+
+const defaultWhatsappMessage =
+  "Hi! I want to explore business automation and Pipo AI for my operations.";
+
 export const siteConfig: SiteConfig = {
   brandName: "Tharo Technologies",
   brandTagline: "Business Automation via ERPs, WhatsApp & Pipo AI",
@@ -40,15 +50,17 @@ export const siteConfig: SiteConfig = {
     "Sync orders, stock, and appointments across WhatsApp and your ERP, backed by 24/7 AI replies and voice commands.",
   domain: "tharo.tech",
   url: "https://tharo.tech",
-  
+
   // External portfolio link (update once here, reflects in nav, hero, footer, and about)
   portfolioUrl: "http://uncomplic8-web.vercel.app/",
 
   contact: {
-    whatsappNumber: "919999999999",
-    whatsappFormatted: "+91 99999 99999",
-    whatsappDefaultMessage: "Hi! I want to explore business automation and Pipo AI for my operations.",
-    whatsappDirectUrl: "https://wa.me/919999999999?text=Hi!%20I%20want%20to%20explore%20business%20automation%20and%20Pipo%20AI%20for%20my%20operations.",
+    whatsappNumber: configuredWhatsappNumber,
+    whatsappFormatted: configuredWhatsappFormatted,
+    whatsappDefaultMessage: defaultWhatsappMessage,
+    whatsappDirectUrl: `https://wa.me/${configuredWhatsappNumber}?text=${encodeURIComponent(
+      defaultWhatsappMessage
+    )}`,
     email: "connect@tharo.tech",
     cockpitEmail: "cockpit@tharo.tech",
   },
@@ -62,8 +74,12 @@ export const siteConfig: SiteConfig = {
       { label: "Contact", href: "/contact" },
     ],
     actions: {
-      primaryCta: { label: "Book Demo", href: "/contact" },
-      portfolioCta: { label: "Our Creative Side", href: "http://uncomplic8-web.vercel.app/", external: true },
+      primaryCta: { label: "Start Now", href: "/signup" },
+      portfolioCta: {
+        label: "Our Creative Side",
+        href: "http://uncomplic8-web.vercel.app/",
+        external: true,
+      },
     },
   },
 

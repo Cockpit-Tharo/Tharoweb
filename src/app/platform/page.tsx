@@ -123,7 +123,6 @@ export default function PlatformPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.stepNum}>01</div>
               <div className={styles.pipelineIconBox}>
@@ -142,7 +141,6 @@ export default function PlatformPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.stepNum}>02</div>
               <div className={styles.pipelineIconBox}>
@@ -161,7 +159,6 @@ export default function PlatformPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.stepNum}>03</div>
               <div className={styles.pipelineIconBox}>
@@ -180,7 +177,6 @@ export default function PlatformPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22 } }}
             >
               <div className={styles.stepNum}>04</div>
               <div className={styles.pipelineIconBox}>

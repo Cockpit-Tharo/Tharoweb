@@ -1,8 +1,8 @@
 # THARO TECHNOLOGIES | Master Changelog & Engineering Evolution
 > **Project:** Tharo Technologies Web Platform (`tharo-web`)  
 > **Repository:** Git-tracked Next.js 16 (App Router) Application  
-> **Current Version:** `v1.1.0` (Production Ready)  
-> **Last Updated:** November 16, 2026 (Author: Himank Lalani)  
+> **Current Version:** `v1.2.0` (Production Ready)  
+> **Last Updated:** December 18, 2026 (Author: Himank Lalani)  
 > **Purpose:** Comprehensive, granular record of all design decisions, architectural evolutions, code changes, competitive audits, and feature implementations for team members and AI pair-programming agents.
 
 ---
@@ -10,6 +10,8 @@
 ## Release Timeline Summary
 
 ```
+v1.2.0 (tharo-core Unified Auth, SaaS Billing, Meta Embedded Signup v5 & Standardized Pricing)
+  └── /api/core/* proxy route, tharoCoreClient & Meta v5 SDK, /signup, /login, /onboarding, /connect-whatsapp, CRM lead/widget bridge, Pro/Ultra pricing standardization, Salon-first App Review readiness
 v1.1.0 (Short Laptop Responsive Scaling, Zero Hover Lift & Custom Domain Mapping)
   └── Isolated short-laptop viewport scaling, phone mockup internal text proportional sizing with full chassis length, 4-card gallery Y-dampened scatter, Rule 9 zero z-axis hover lift, Hostinger DNS tharo.tech mapping
 v1.0.0 (Production Release & Polish)
@@ -19,6 +21,26 @@ v0.20.0 (Studio Rebrand to Tharo Technologies LLP)
 v0.1.0 - v0.19.6 (Architecture & Component Evolution)
   └── Interactive WhatsApp Simulator, StackflowCards, DepthCarousel, Integration Matrix, Pipo Voice
 ```
+
+---
+
+## [v1.2.0] - 2026-12-18
+### Unified tharo-core Integration, SaaS Onboarding Funnel, Meta Embedded Signup v5 & Standardized Pricing
+
+#### 1. Same-Origin Proxy & Typed Client Integration
+- **Resilient API Proxy Route ([`route.ts`](file:///Users/himanklalani/Projects/uncomplic8/src/app/api/core/%5B...path%5D/route.ts)):** Added dynamic App Router handler proxying `/api/core/*` requests to `KERNEL_API_URL` (`tharo-core/kernel-os`) while preserving `Set-Cookie` headers (`Domain=.tharo.tech` SSO `refreshToken` cookies) and returning clean JSON `503` (`CORE_API_UNREACHABLE`) when backend DNS or Render env vars are pending.
+- **Environment Contract ([`.env.example`](file:///Users/himanklalani/Projects/uncomplic8/.env.example)):** Documented `KERNEL_API_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_BASE_URL`, `NEXT_PUBLIC_VERTICAL_HOSTS`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_WHATSAPP_FORMATTED`, and `NEXT_PUBLIC_THARO_SALES_WORKSPACE_SLUG`.
+- **Typed Backend Client ([`tharoCoreClient.ts`](file:///Users/himanklalani/Projects/uncomplic8/src/lib/tharoCoreClient.ts)):** Implemented auth lifecycle (`register`, `login`, `refresh`, `logout`, `getWorkspaces`, `switchWorkspace`, `acceptPendingInvite`), SaaS checkout (`createSaasCheckoutOrder`, `getSaasCheckoutStatus`), WhatsApp channel management & CoEx history sync, widget CRM lead/chat APIs, and vertical subdomain routing helpers.
+
+#### 2. Complete 3-Step SaaS Funnel & Meta App Review Readiness
+- **Unified Auth & Workspaces ([`AuthEntryCard.tsx`](file:///Users/himanklalani/Projects/uncomplic8/src/components/auth/AuthEntryCard.tsx), `/signup`, `/login`):** Built Warm Swiss Editorial signup/login experience with TOTP 2FA challenge support, Smart-Match pending workspace invites, and `.tharo.tech` subdomain SSO launch links.
+- **Salon-First Vertical & Plan Onboarding (`/onboarding`):** Built step-2 vertical selector highlighting Salon & Spa OS as the flagship release alongside additional verticals, paired with standardized `Pro` (₹2,999/month) and `Ultra` (₹9,999/month) Cashfree checkout initiation and automatic order payment status polling.
+- **Meta Embedded Signup v5 Portal (`/connect-whatsapp` & [`metaEmbeddedSignup.ts`](file:///Users/himanklalani/Projects/uncomplic8/src/lib/metaEmbeddedSignup.ts)):** Loaded official Facebook SDK v22.0 and `WA_EMBEDDED_SIGNUP` `postMessage` listener (`sessionId`, `wabaId`, `phoneNumberId`, `isOnBizApp`), added the Coexistence Pre-Flight Checklist, 24-hour message history retry sync control, and clear pending-credentials notice when Meta env vars are not yet populated.
+
+#### 3. Pricing Standardization, Live CRM Leads & Policy Alignment
+- **Standardized Pricing ([`pricing.ts`](file:///Users/himanklalani/Projects/uncomplic8/src/data/pricing.ts), `/pricing`, `ThermalReceipt`):** Aligned website pricing with `tharo-core`: **Pro** (`₹2,999/month`, `standard_pro`) and **Ultra** (`₹9,999/month`, `enterprise`) plus **Custom Scale** (`/contact?plan=custom`), reserving modular add-ons and top-ups for later.
+- **Live `/contact` & Chat Widget CRM Sync ([`WhatsAppChatWidget.tsx`](file:///Users/himanklalani/Projects/uncomplic8/src/components/WhatsAppChatWidget.tsx), `/contact`):** Connected `/contact` form submissions to `POST /api/core/widget/:slug/lead` and upgraded the floating widget with live widget session messaging (preserving offline WhatsApp fallback), while removing green indicator dots and notification badges per AGENTS.md Rules 3 and 4.
+- **Navigation, Legal & Zero Clutter Verification:** Added session-aware `Sign In` / `Workspace` link in [`Navbar.tsx`](file:///Users/himanklalani/Projects/uncomplic8/src/components/Navbar.tsx), updated [`Footer.tsx`](file:///Users/himanklalani/Projects/uncomplic8/src/components/Footer.tsx), [`sitemap.ts`](file:///Users/himanklalani/Projects/uncomplic8/src/app/sitemap.ts), and [`robots.ts`](file:///Users/himanklalani/Projects/uncomplic8/src/app/robots.ts), updated [`privacy/page.tsx`](file:///Users/himanklalani/Projects/uncomplic8/src/app/privacy/page.tsx) & [`terms/page.tsx`](file:///Users/himanklalani/Projects/uncomplic8/src/app/terms/page.tsx) to reflect isolated multi-tenant data and nightly encrypted Cloudflare R2 backups, and grounded remaining hover lifts (Rule 9) and `.animate-spin` in [`globals.css`](file:///Users/himanklalani/Projects/uncomplic8/src/app/globals.css).
 
 ---
 

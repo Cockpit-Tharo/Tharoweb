@@ -59,7 +59,11 @@ export default function SectorPage({
           </div>
 
           <div className={styles.heroCtas}>
-            <Link href="/contact" className="btn-primary">
+            <Link href={`/signup?sector=${encodeURIComponent(data.id)}`} className="btn-primary">
+              <span>Start Now</span>
+              <ArrowRight size={14} />
+            </Link>
+            <Link href={`/contact?sector=${encodeURIComponent(data.id)}`} className="btn-secondary">
               <MessageSquare size={16} />
               <span>Book Architecture Walkthrough</span>
             </Link>
@@ -125,7 +129,7 @@ export default function SectorPage({
                       <div className={styles.sandboxHeadline}>Live Sandbox Access</div>
                       <div className={styles.sandboxSub}>Experience this module live in a private demo</div>
                     </div>
-                    <Link href="/contact" className={styles.sandboxBtn}>
+                    <Link href={`/contact?sector=${encodeURIComponent(data.id)}`} className={styles.sandboxBtn}>
                       <span>Request Walkthrough</span>
                       <ArrowRight size={14} />
                     </Link>
@@ -366,7 +370,11 @@ export default function SectorPage({
               Book a walkthrough to review your workflow and test your shared WhatsApp number.
             </p>
           <div className={styles.ctaActions}>
-            <Link href="/contact" className="btn-primary" style={{ padding: "0.85rem 2rem", fontSize: "1rem" }}>
+            <Link href={`/signup?sector=${encodeURIComponent(data.id)}`} className="btn-primary" style={{ padding: "0.85rem 2rem", fontSize: "1rem" }}>
+              <span>Start {data.name} Workspace</span>
+              <ArrowRight size={16} />
+            </Link>
+            <Link href={`/contact?sector=${encodeURIComponent(data.id)}`} className="btn-secondary" style={{ padding: "0.85rem 2rem", fontSize: "1rem" }}>
               <MessageSquare size={18} />
               <span>Book Architecture Walkthrough</span>
             </Link>
