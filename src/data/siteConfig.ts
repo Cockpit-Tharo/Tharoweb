@@ -74,7 +74,7 @@ export const siteConfig: SiteConfig = {
       { label: "Contact", href: "/contact" },
     ],
     actions: {
-      primaryCta: { label: "Start Now", href: "/signup" },
+      primaryCta: { label: "Get Started", href: "/pricing" },
       portfolioCta: {
         label: "Our Creative Side",
         href: "http://uncomplic8-web.vercel.app/",

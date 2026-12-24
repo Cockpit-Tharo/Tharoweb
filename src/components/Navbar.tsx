@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./Navbar.module.css";
-import { ChevronDown, MessageSquare, Menu, X, ArrowRight, Sparkles, User } from "lucide-react";
+import { ChevronDown, Menu, X, ArrowRight, Sparkles } from "lucide-react";
 import { siteConfig } from "@/data/siteConfig";
 import { getFeaturedNavSectors } from "@/data/sectors";
 import NeubrutalismButton from "./NeubrutalismButton";
@@ -178,8 +178,8 @@ export default function Navbar() {
               className={`${styles.navLink} ${
                 pathname === "/login" || pathname === "/connect-whatsapp" ? styles.activeNavLink : ""
               }`}
+              style={{ fontWeight: 600 }}
             >
-              <User size={13} />
               <span>{hasSession ? "Workspace" : "Sign In"}</span>
             </Link>
 
@@ -188,8 +188,8 @@ export default function Navbar() {
               className={`btn-primary ${styles.ctaBtn}`}
               style={{ padding: "0.42rem 1.05rem", fontSize: "0.835rem", whiteSpace: "nowrap" }}
             >
-              <MessageSquare size={14} />
-              {siteConfig.navigation.actions.primaryCta.label}
+              <span>{siteConfig.navigation.actions.primaryCta.label}</span>
+              <ArrowRight size={14} />
             </Link>
           </div>
 
@@ -334,8 +334,8 @@ export default function Navbar() {
                   className={`btn-primary ${styles.mobileCtaBtn}`}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  <MessageSquare size={16} />
                   <span>{siteConfig.navigation.actions.primaryCta.label}</span>
+                  <ArrowRight size={15} />
                 </Link>
               </div>
             </motion.div>
