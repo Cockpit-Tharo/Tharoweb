@@ -19,6 +19,7 @@ import {
   Plus,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   User,
 } from "lucide-react";
 import styles from "./AuthFlow.module.css";
@@ -49,6 +50,13 @@ const VERTICAL_LABELS: Record<string, string> = {
   general: "Business Workspace",
 };
 
+const QUICK_VERTICAL_CHIPS = [
+  { id: "salon", label: "Salon & Spa" },
+  { id: "wedding", label: "Wedding & Events" },
+  { id: "dental", label: "Dental Clinics" },
+  { id: "broker_os", label: "Real Estate" },
+] as const;
+
 const PLAN_LABELS: Record<string, string> = {
   basic: "Basic · ₹2,499/mo",
   pro: "Pro · ₹4,999/mo",
@@ -71,7 +79,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
   const verticalParam = searchParams.get("vertical") || searchParams.get("sector") || "";
   const nextParam = sanitizeNextPath(searchParams.get("next"));
 
-  const [mode, setMode] = useState<"signup" | "login">(initialMode);
+  const [selectedVertical, setSelectedVertical] = useState<string>(verticalParam || "salon");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -90,9 +98,12 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
   const [activeWorkspaces, setActiveWorkspaces] = useState<CoreWorkspaceSummary[]>([]);
   const [pendingInvites, setPendingInvites] = useState<CorePendingInvite[]>([]);
 
-  const buildOnboardingHref = () => {
+  const isSignup = initialMode === "signup";
+
+  const buildOnboardingHref = (verticalOverride?: string) => {
     const qs = new URLSearchParams();
-    if (verticalParam) qs.set("vertical", verticalParam);
+    const v = verticalOverride ?? (verticalParam || selectedVertical);
+    if (v) qs.set("vertical", v);
     if (planParam) qs.set("plan", planParam);
     const query = qs.toString();
     return query ? `/onboarding?${query}` : "/onboarding";
@@ -123,7 +134,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (mode === "signup" && name.trim().length < 2) {
+    if (isSignup && name.trim().length < 2) {
       setErrorMsg("Please enter your full name (minimum 2 characters).");
       return;
     }
@@ -132,7 +143,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
       return;
     }
     const cleanTotp = totpCode.replace(/\D/g, "").slice(0, 6);
-    if (mode === "login" && requiresTotp && cleanTotp.length !== 6) {
+    if (!isSignup && requiresTotp && cleanTotp.length !== 6) {
       setErrorMsg("Enter the 6-digit code from your authenticator app.");
       return;
     }
@@ -141,18 +152,17 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     setSubmitting(true);
 
     try {
-      const authRes =
-        mode === "signup"
-          ? await registerUser({
-              name: name.trim(),
-              email: email.trim(),
-              password,
-            })
-          : await loginUser({
-              email: email.trim(),
-              password,
-              ...(requiresTotp && cleanTotp ? { totpCode: cleanTotp } : {}),
-            });
+      const authRes = isSignup
+        ? await registerUser({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+          })
+        : await loginUser({
+            email: email.trim(),
+            password,
+            ...(requiresTotp && cleanTotp ? { totpCode: cleanTotp } : {}),
+          });
 
       const workspaces = authRes.activeWorkspaces || [];
       const invites = authRes.pendingInvites || [];
@@ -176,8 +186,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
         setTotpCode("");
         setErrorMsg(null);
       } else if (err instanceof CoreApiError && err.code === "EMAIL_ALREADY_REGISTERED") {
-        setMode("login");
-        setErrorMsg("An account with this email already exists. Please sign in.");
+        setErrorMsg("An account with this email already exists. Click Sign In below to log in.");
       } else {
         setErrorMsg(
           err instanceof Error ? err.message : "Unable to authenticate right now. Please try again."
@@ -254,6 +263,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
+  // Signed-in workspace switchboard
   if (signedInUser) {
     return (
       <section className={styles.pageSection}>
@@ -385,9 +395,161 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
-  const selectedVerticalLabel = verticalParam
-    ? VERTICAL_LABELS[verticalParam.toLowerCase()] || verticalParam
-    : null;
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 1. DEDICATED SIGN IN VIEW (/login) — Clean returning-user portal
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (!isSignup) {
+    return (
+      <section className={styles.pageSection}>
+        <div className={styles.loginShell}>
+          <div className={styles.loginCard}>
+            <div className={styles.loginHeader}>
+              <div className={styles.loginBrandSeal}>
+                <Image
+                  src="/images/tharo-emblem-dark.png"
+                  alt="Tharo Technologies"
+                  width={36}
+                  height={36}
+                  style={{ objectFit: "contain" }}
+                />
+              </div>
+              <div className={styles.eyebrowLabel}>Workspace Sign In</div>
+              <h1 className={styles.loginTitle}>
+                Welcome <em className={styles.titleItalic}>back.</em>
+              </h1>
+              <p className={styles.loginSubtitle}>
+                Sign in with your Tharo account to open your live workspace or manage your WhatsApp
+                numbers.
+              </p>
+            </div>
+
+            {errorMsg && (
+              <div role="alert" className={styles.alertError}>
+                <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className={styles.form}>
+              <div className={styles.fieldGroup}>
+                <label htmlFor="auth-email" className={styles.label}>
+                  Work Email
+                </label>
+                <div className={styles.inputWrap}>
+                  <Mail size={16} className={styles.inputIcon} />
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    readOnly={requiresTotp}
+                    placeholder="name@business.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={styles.input}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor="auth-password" className={styles.label}>
+                  Password
+                </label>
+                <div className={styles.inputWrap}>
+                  <Lock size={16} className={styles.inputIcon} />
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="current-password"
+                    readOnly={requiresTotp}
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={`${styles.input} ${styles.inputPassword}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className={styles.eyeBtn}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              {requiresTotp && (
+                <div className={styles.fieldGroup}>
+                  <div className={styles.fieldHeaderRow}>
+                    <label htmlFor="auth-totp" className={styles.label}>
+                      Authenticator Code (6 digits)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRequiresTotp(false);
+                        setTotpCode("");
+                        setErrorMsg(null);
+                      }}
+                      className={styles.helperLink}
+                    >
+                      Change account
+                    </button>
+                  </div>
+                  <div className={styles.inputWrap}>
+                    <KeyRound size={16} className={styles.inputIcon} />
+                    <input
+                      id="auth-totp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      required
+                      placeholder="000000"
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className={styles.input}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <button type="submit" disabled={submitting} className={styles.primarySubmit}>
+                {submitting ? (
+                  <>
+                    <Loader2 size={16} className={styles.spin} />
+                    <span>Signing In...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign In to Workspace</span>
+                    <ArrowRight size={16} className={styles.submitArrow} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className={styles.switchBar}>
+              <span>New to Tharo Technologies?</span>
+              <Link href="/signup" className={styles.switchActionLink}>
+                <span>Start Now — Create Workspace</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 2. NEW WORKSPACE LAUNCH STUDIO (/signup from "Start Now")
+  // ═══════════════════════════════════════════════════════════════════════════
+  const selectedVerticalLabel =
+    VERTICAL_LABELS[selectedVertical.toLowerCase()] || selectedVertical;
   const selectedPlanLabel = planParam
     ? PLAN_LABELS[planParam.toLowerCase()] || planParam
     : null;
@@ -418,34 +580,49 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                 height={32}
                 style={{ objectFit: "contain" }}
               />
-              <span>THARO.TECH STUDIO</span>
+              <span>LAUNCH STUDIO</span>
             </div>
 
             <div className={styles.asideCopyBlock}>
               <h2 className={styles.asideHeadline}>
-                One workspace,{" "}
-                <em className={styles.asideHeadlineItalic}>every client touchpoint.</em>
+                Launch your OS,{" "}
+                <em className={styles.asideHeadlineItalic}>built around WhatsApp.</em>
               </h2>
               <p className={styles.asideDesc}>
-                Manage official Meta WhatsApp conversations, calendar slots, GST billing, and Pipo
-                voice automation from one calm operating system.
+                Pick your industry below, create your owner login, and activate your dedicated
+                workspace with 0% Meta message markup.
               </p>
 
-              {(selectedVerticalLabel || selectedPlanLabel) && (
-                <div className={styles.selectionCallout}>
-                  <span className={styles.selectionKicker}>Selected Configuration</span>
-                  <div className={styles.selectionValue}>
-                    {[selectedVerticalLabel, selectedPlanLabel].filter(Boolean).join(" · ")}
-                  </div>
+              <div className={styles.verticalChipGroup}>
+                <span className={styles.selectionKicker}>What are you setting up?</span>
+                <div className={styles.verticalChipRow}>
+                  {QUICK_VERTICAL_CHIPS.map((chip) => {
+                    const active = selectedVertical === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setSelectedVertical(chip.id)}
+                        className={`${styles.verticalChip} ${
+                          active ? styles.verticalChipActive : ""
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+                <div className={styles.selectionValue}>
+                  Selected: {[selectedVerticalLabel, selectedPlanLabel].filter(Boolean).join(" · ")}
+                </div>
+              </div>
             </div>
 
             <div className={styles.asideFooter}>
               <ul className={styles.proofList}>
                 <li>
                   <ShieldCheck size={15} className={styles.proofIcon} />
-                  <span>0% markup on official Meta WhatsApp Cloud rates</span>
+                  <span>4-question Plan Finder available right after account creation</span>
                 </li>
                 <li>
                   <ShieldCheck size={15} className={styles.proofIcon} />
@@ -453,19 +630,19 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                 </li>
                 <li>
                   <ShieldCheck size={15} className={styles.proofIcon} />
-                  <span>Single cross-domain sign-in across every Tharo app</span>
+                  <span>Single sign-in across tharo.tech &amp; live OS dashboards</span>
                 </li>
               </ul>
 
               <div className={styles.asideSteps}>
                 <div className={`${styles.asideStep} ${styles.asideStepActive}`}>
                   <span className={styles.asideStepNum}>01</span>
-                  <span>Account</span>
+                  <span>Create Login</span>
                 </div>
                 <span className={styles.asideStepLine} />
                 <div className={styles.asideStep}>
                   <span className={styles.asideStepNum}>02</span>
-                  <span>Plan &amp; Pay</span>
+                  <span>Plan &amp; Quiz</span>
                 </div>
                 <span className={styles.asideStepLine} />
                 <div className={styles.asideStep}>
@@ -477,56 +654,17 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
           </div>
         </aside>
 
-        {/* Right: Tactile Warm-Paper Form Folio */}
+        {/* Right: Create Account Form */}
         <div className={styles.editorialFormCard}>
           <div className={styles.formTopHeader}>
-            <div className={styles.eyebrowLabel}>
-              {mode === "signup" ? "Step 01 · Account Registration" : "Workspace Sign In"}
-            </div>
+            <div className={styles.eyebrowLabel}>Step 01 · New Workspace Account</div>
             <h1 className={styles.pageTitle}>
-              {mode === "signup" ? (
-                <>
-                  Begin your <em className={styles.titleItalic}>workspace.</em>
-                </>
-              ) : (
-                <>
-                  Welcome <em className={styles.titleItalic}>back.</em>
-                </>
-              )}
+              Start your <em className={styles.titleItalic}>workspace.</em>
             </h1>
             <p className={styles.pageSubtitle}>
-              {mode === "signup"
-                ? "Create your login credentials first, then select your product tier and link WhatsApp."
-                : "Sign in once to switch workspaces, resume onboarding, or open your live OS."}
+              Create your founder credentials first — next you&apos;ll choose your plan or take our
+              30-second quiz.
             </p>
-          </div>
-
-          <div className={styles.modeTabs} role="tablist" aria-label="Account mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "signup"}
-              onClick={() => {
-                setMode("signup");
-                setRequiresTotp(false);
-                setErrorMsg(null);
-              }}
-              className={`${styles.modeTab} ${mode === "signup" ? styles.modeTabActive : ""}`}
-            >
-              Create Account
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "login"}
-              onClick={() => {
-                setMode("login");
-                setErrorMsg(null);
-              }}
-              className={`${styles.modeTab} ${mode === "login" ? styles.modeTabActive : ""}`}
-            >
-              Sign In
-            </button>
           </div>
 
           {errorMsg && (
@@ -537,28 +675,26 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
           )}
 
           <form onSubmit={handleSubmit} className={styles.form}>
-            {mode === "signup" && (
-              <div className={styles.fieldGroup}>
-                <label htmlFor="auth-name" className={styles.label}>
-                  Full Name
-                </label>
-                <div className={styles.inputWrap}>
-                  <User size={16} className={styles.inputIcon} />
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    autoComplete="name"
-                    placeholder="e.g. Riya Patel"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={styles.input}
-                  />
-                </div>
+            <div className={styles.fieldGroup}>
+              <label htmlFor="auth-name" className={styles.label}>
+                Full Name
+              </label>
+              <div className={styles.inputWrap}>
+                <User size={16} className={styles.inputIcon} />
+                <input
+                  id="auth-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  autoComplete="name"
+                  placeholder="e.g. Riya Patel"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={styles.input}
+                />
               </div>
-            )}
+            </div>
 
             <div className={styles.fieldGroup}>
               <label htmlFor="auth-email" className={styles.label}>
@@ -571,7 +707,6 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                   type="email"
                   required
                   autoComplete="email"
-                  readOnly={mode === "login" && requiresTotp}
                   placeholder="name@business.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -582,7 +717,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
 
             <div className={styles.fieldGroup}>
               <label htmlFor="auth-password" className={styles.label}>
-                Password <span className={styles.labelMuted}>(minimum 8 characters)</span>
+                Create Password <span className={styles.labelMuted}>(minimum 8 characters)</span>
               </label>
               <div className={styles.inputWrap}>
                 <Lock size={16} className={styles.inputIcon} />
@@ -592,9 +727,8 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                   required
                   minLength={8}
                   maxLength={128}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  readOnly={mode === "login" && requiresTotp}
-                  placeholder="Enter your password"
+                  autoComplete="new-password"
+                  placeholder="Minimum 8 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={`${styles.input} ${styles.inputPassword}`}
@@ -610,71 +744,44 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
               </div>
             </div>
 
-            {mode === "login" && requiresTotp && (
-              <div className={styles.fieldGroup}>
-                <div className={styles.fieldHeaderRow}>
-                  <label htmlFor="auth-totp" className={styles.label}>
-                    Authenticator Code (6 digits)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRequiresTotp(false);
-                      setTotpCode("");
-                      setErrorMsg(null);
-                    }}
-                    className={styles.helperLink}
-                  >
-                    Change account
-                  </button>
-                </div>
-                <div className={styles.inputWrap}>
-                  <KeyRound size={16} className={styles.inputIcon} />
-                  <input
-                    id="auth-totp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    required
-                    placeholder="000000"
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    className={styles.input}
-                  />
-                </div>
-              </div>
-            )}
-
             <button type="submit" disabled={submitting} className={styles.primarySubmit}>
               {submitting ? (
                 <>
                   <Loader2 size={16} className={styles.spin} />
-                  <span>{mode === "signup" ? "Creating Account..." : "Signing In..."}</span>
+                  <span>Creating Account...</span>
                 </>
               ) : (
                 <>
-                  <span>
-                    {mode === "signup" ? "Continue to Plan Selection" : "Sign In & Continue"}
-                  </span>
+                  <span>Continue to Product &amp; Pricing</span>
                   <ArrowRight size={16} className={styles.submitArrow} />
                 </>
               )}
             </button>
           </form>
 
+          <div className={styles.signupAltActions}>
+            <Link href="/pricing" className={styles.quizNudgeLink}>
+              <Sparkles size={14} />
+              <span>Want to compare plans &amp; take the 30-sec quiz first?</span>
+            </Link>
+
+            <div className={styles.switchBar}>
+              <span>Already have an account?</span>
+              <Link href="/login" className={styles.switchActionLink}>
+                <span>Sign In</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+
           <p className={styles.footerNote}>
             By continuing, you agree to our{" "}
             <Link href="/terms" className={styles.helperLink}>
-              Terms of Service
+              Terms
             </Link>{" "}
             and{" "}
             <Link href="/privacy" className={styles.helperLink}>
               Privacy Policy
-            </Link>
-            . Need custom setup help?{" "}
-            <Link href="/contact" className={styles.helperLink}>
-              Talk to Sales
             </Link>
             .
           </p>
@@ -693,7 +800,7 @@ export default function AuthEntryCard({ initialMode }: { initialMode: "signup" |
             <div className={styles.card}>
               <div className={styles.loadingCenter}>
                 <Loader2 size={18} className={styles.spin} />
-                <span>Loading authentication...</span>
+                <span>Loading...</span>
               </div>
             </div>
           </div>

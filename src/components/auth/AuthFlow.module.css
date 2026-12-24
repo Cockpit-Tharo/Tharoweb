@@ -22,6 +22,148 @@
   max-width: 500px;
 }
 
+/* ─── DEDICATED RETURNING-USER SIGN IN PORTAL (/login) ─── */
+.loginShell {
+  width: 100%;
+  max-width: 470px;
+}
+
+.loginCard {
+  background: #ffffff;
+  border: 1px solid rgba(22, 22, 22, 0.11);
+  border-radius: 26px;
+  padding: 2.5rem 2.35rem 2.1rem;
+  box-shadow: 0 22px 60px rgba(13, 59, 46, 0.08), 0 2px 6px rgba(22, 22, 22, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.loginHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.loginBrandSeal {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--bg-beige);
+  border: 1px solid rgba(22, 22, 22, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.45rem;
+}
+
+.loginTitle {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-size: clamp(1.9rem, 3.2vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text-dark);
+  letter-spacing: -0.025em;
+}
+
+.loginSubtitle {
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: var(--text-dark-muted);
+}
+
+.switchBar {
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(22, 22, 22, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  color: var(--text-dark-muted);
+}
+
+.switchActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  color: var(--bg-forest);
+  text-decoration: none;
+}
+
+.switchActionLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.verticalChipGroup {
+  margin-top: 0.25rem;
+  padding: 0.95rem 1rem;
+  border-radius: 14px;
+  background: rgba(247, 246, 236, 0.08);
+  border: 1px solid rgba(247, 246, 236, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.verticalChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.verticalChip {
+  height: 29px;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 246, 236, 0.22);
+  background: transparent;
+  color: rgba(247, 246, 236, 0.84);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.verticalChip:hover {
+  border-color: rgba(247, 246, 236, 0.55);
+  color: #ffffff;
+}
+
+.verticalChipActive {
+  background: #e2d8ff;
+  border-color: #e2d8ff;
+  color: #161616;
+}
+
+.signupAltActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.quizNudgeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(13, 59, 46, 0.05);
+  border: 1px dashed rgba(13, 59, 46, 0.25);
+  color: var(--bg-forest);
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+
+.quizNudgeLink:hover {
+  background: rgba(13, 59, 46, 0.09);
+}
+
 /* ─── SPLIT EDITORIAL STUDIO SHELL (/login & /signup) ─── */
 .editorialGrid {
   width: 100%;
