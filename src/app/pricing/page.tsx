@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./page.module.css";
 import RoiCalculator from "@/components/RoiCalculator";
+import PlanRecommenderQuiz from "@/components/pricing/PlanRecommenderQuiz";
 import {
   CheckCircle2,
   ArrowRight,
@@ -14,42 +15,55 @@ import {
   Building2,
   Home,
   ChevronDown,
-  ShieldCheck,
-  Zap,
   Check,
+  Sparkles,
+  Loader2,
+  MessageSquare,
+  X,
 } from "lucide-react";
-import { pricingPlans, metaRateCards } from "@/data/pricing";
+import { STATIC_VERTICAL_CATALOGS, metaRateCards } from "@/data/pricing";
+import {
+  VerticalCatalogDefinition,
+  VerticalPlanCard,
+  fetchSaasPlans,
+  submitPublicWebsiteLead,
+} from "@/lib/tharoCoreClient";
 
 const verticalDeployments = [
   {
     title: "Salons & Luxury Spas",
     icon: Scissors,
-    recommendedPlan: "Pro (Single Location) / Ultra (Multi-Branch Chain)",
-    description: "Includes stylist column schedule, automated WhatsApp reminder pings with deposit links to eliminate no-shows, register billing, and loyalty packages.",
-  },
-  {
-    title: "Dental Clinics & Healthcare",
-    icon: Stethoscope,
-    recommendedPlan: "Pro (Single Clinic) / Ultra (Multi-Doctor)",
-    description: "Includes 32-tooth odontogram charting, multi-doctor calendar locking, automated 6-month hygiene recalls, and post-op care PDF delivery.",
+    recommendedPlan: "Basic / Pro / Ultra (Self-Serve Live)",
+    description:
+      "Includes stylist column schedule, automated WhatsApp reminder pings with deposit links to eliminate no-shows, register billing, and loyalty packages.",
   },
   {
     title: "Events & Hospitality",
     icon: Calendar,
-    recommendedPlan: "Pro / Ultra Tier",
-    description: "Dynamic 1-tap WhatsApp RSVPs, cryptographically signed digital QR entry passes, fast gate scanner app, and day-of-event schedule broadcasts.",
+    recommendedPlan: "Talk to Sales (Per-Celebration)",
+    description:
+      "Dynamic 1-tap WhatsApp RSVPs, luxury digital invitations, cryptographically signed digital QR entry passes, and guest concierge automation.",
+  },
+  {
+    title: "Dental Clinics & Healthcare",
+    icon: Stethoscope,
+    recommendedPlan: "Talk to Sales (Private Rollout)",
+    description:
+      "Includes 32-tooth odontogram charting, multi-doctor calendar locking, automated 6-month hygiene recalls, and post-op care PDF delivery.",
   },
   {
     title: "Real Estate Developers",
     icon: Building2,
-    recommendedPlan: "Ultra / Custom Tier",
-    description: "Master project tower inventory ledger, automated site-visit slot booking with executive assignment, and RERA construction milestone demand notices.",
+    recommendedPlan: "Talk to Sales (Enterprise)",
+    description:
+      "Master project tower inventory ledger, automated site-visit slot booking with executive assignment, and RERA construction milestone demand notices.",
   },
   {
     title: "Real Estate Brokers & CPs",
     icon: Home,
-    recommendedPlan: "Pro / Ultra Tier",
-    description: "Multi-developer inventory catalog search, 1-tap branded client WhatsApp proposal generation, and co-broking commission split tracking.",
+    recommendedPlan: "Talk to Sales (Private Rollout)",
+    description:
+      "Multi-developer inventory catalog search, 1-tap branded client WhatsApp proposal generation, and co-broking commission split tracking.",
   },
 ];
 
@@ -107,12 +121,12 @@ const pricingFaqs = [
     a: "Meta charges are billed directly to your corporate credit card in your official Meta Business Manager account with zero markup or hidden platform fees from us. We pass through wholesale rates directly.",
   },
   {
-    q: "How do standardized plans and modular add-ons work?",
-    a: "Pro (₹2,999/month) and Ultra (₹9,999/month) give you instant self-serve access with standardized seat and WhatsApp number limits. Optional module add-ons, top-ups, and custom integrations can be enabled later as your team grows.",
+    q: "How do Salon plans and other vertical plans work?",
+    a: "Salon & Luxury Spa OS offers transparent self-serve monthly tiers: Basic (₹2,499/month, 1 branch), Pro (₹4,999/month, up to 3 branches), and Ultra (₹9,999/month, 4–15 branches). Wedding/Event, Dental Clinic, and Real Estate rollouts are scoped with our sales team via Talk to Sales.",
   },
   {
     q: "Can we upgrade our tier or add extra team seats later?",
-    a: "Yes. You can scale from Pro to Ultra or Custom Scale instantly without service interruptions or data migrations.",
+    a: "Yes. You can scale from Basic to Pro, Ultra, or Custom Scale instantly without service interruptions or data migrations.",
   },
   {
     q: "Do our team members need technical coding skills to manage workflows?",
@@ -125,10 +139,78 @@ const pricingFaqs = [
 ];
 
 export default function PricingPage() {
+  const [catalogs, setCatalogs] = useState<VerticalCatalogDefinition[]>(STATIC_VERTICAL_CATALOGS);
+  const [selectedVertical, setSelectedVertical] = useState<string>("salon");
+  const [showQuiz, setShowQuiz] = useState<boolean>(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  // Inline Talk to Sales form state for coming_soon verticals or Salon Custom tier
+  const [salesModalPlan, setSalesModalPlan] = useState<VerticalPlanCard | null>(null);
+  const [salesName, setSalesName] = useState("");
+  const [salesPhone, setSalesPhone] = useState("");
+  const [salesEmail, setSalesEmail] = useState("");
+  const [salesBusiness, setSalesBusiness] = useState("");
+  const [salesSubmitting, setSalesSubmitting] = useState(false);
+  const [salesSaved, setSalesSaved] = useState(false);
+  const [salesError, setSalesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetchSaasPlans();
+        if (!active) return;
+        if (Array.isArray(res?.allVerticals) && res.allVerticals.length > 0) {
+          setCatalogs(res.allVerticals);
+        }
+      } catch {
+        // Keep clean static fallback catalogs
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeCatalog =
+    catalogs.find((c) => c.vertical === selectedVertical) || catalogs[0];
 
   const toggleFaq = (idx: number) => {
     setOpenFaqIndex(openFaqIndex === idx ? null : idx);
+  };
+
+  const handleOpenTalkToSales = (plan: VerticalPlanCard) => {
+    setSalesModalPlan(plan);
+    setSalesSaved(false);
+    setSalesError(null);
+  };
+
+  const handleSubmitSalesInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!salesModalPlan || salesSubmitting) return;
+    if (!salesPhone.trim() && !salesEmail.trim()) {
+      setSalesError("Please enter a phone number or email address.");
+      return;
+    }
+    setSalesError(null);
+    setSalesSubmitting(true);
+    try {
+      await submitPublicWebsiteLead({
+        source: activeCatalog.launchStatus === "coming_soon" ? "waitlist" : "custom_quote",
+        name: salesName.trim() || "Website Visitor",
+        phone: salesPhone.trim() || undefined,
+        email: salesEmail.trim() || undefined,
+        businessName: salesBusiness.trim() || undefined,
+        vertical: activeCatalog.vertical,
+        recommendedPlanId: salesModalPlan.id,
+        message: `Pricing page Talk to Sales inquiry for ${activeCatalog.displayName} — ${salesModalPlan.label}.`,
+      });
+      setSalesSaved(true);
+    } catch (err: unknown) {
+      setSalesError(err instanceof Error ? err.message : "Could not submit your inquiry.");
+    } finally {
+      setSalesSubmitting(false);
+    }
   };
 
   return (
@@ -152,55 +234,247 @@ export default function PricingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.75, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
           >
-            How pricing works: You pay a predictable subscription for our system and AI workflows. Rest, Meta charges you directly per message you send at official wholesale rates (0% markup, zero hidden fees).
+            Choose your product vertical below. Salon &amp; Spa OS offers instant self-serve
+            activation; upcoming industry systems connect directly through our engineering sales desk.
           </motion.p>
+
+          <div className={styles.verticalControlsWrap}>
+            <div className={styles.verticalTabRow} role="tablist" aria-label="Product Verticals">
+              {catalogs.map((cat) => {
+                const isActive = cat.vertical === activeCatalog.vertical;
+                return (
+                  <button
+                    key={cat.vertical}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setSelectedVertical(cat.vertical);
+                      setSalesModalPlan(null);
+                      setSalesSaved(false);
+                    }}
+                    className={`${styles.verticalTabBtn} ${
+                      isActive ? styles.verticalTabBtnActive : ""
+                    }`}
+                  >
+                    <span>{cat.shortName}</span>
+                    <span className={styles.verticalTabTag}>
+                      {cat.launchStatus === "live" ? "Live" : "Sales"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowQuiz((prev) => !prev)}
+              className={styles.quizToggleBanner}
+            >
+              <Sparkles size={15} />
+              <span>
+                {showQuiz
+                  ? "Hide 30-Second Plan Finder"
+                  : "Not sure which plan fits? Take our 30-second quiz →"}
+              </span>
+            </button>
+          </div>
         </div>
       </section>
+
+      {/* ─── INTERACTIVE 4-QUESTION PLAN QUIZ ─── */}
+      {showQuiz && (
+        <section className="container">
+          <div className={styles.quizDrawerWrap}>
+            <PlanRecommenderQuiz initialVertical={activeCatalog.vertical} />
+          </div>
+        </section>
+      )}
 
       {/* ─── PRICING CARDS GRID ─── */}
       <section className={`container ${styles.pricingCardsSection}`}>
         <div className={styles.pricingGrid}>
-          {pricingPlans.map((plan, idx) => (
-            <motion.div
-              key={plan.id}
-              className={`${styles.pricingCard} ${plan.popular ? styles.popular : ""}`}
-              initial={{ opacity: 0, y: 28 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.7, delay: idx * 0.12, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {plan.popular && <div className={styles.popularBadge}>Most Popular</div>}
-              <h3>{plan.name}</h3>
-              <div className={styles.price}>
-                {plan.currency && <span className={styles.currency}>{plan.currency}</span>}
-                <span className={styles.amount}>{plan.price}</span>
-                {plan.period && <span className={styles.period}>{plan.period}</span>}
-              </div>
-              <p className={styles.planDesc}>{plan.desc}</p>
-
-              <div className={styles.setupFeeBadge}>
-                Setup: {plan.setupFee}
-              </div>
-
-              <ul className={styles.featureList}>
-                {plan.features.map((feature, i) => (
-                  <li key={i}>
-                    <CheckCircle2 size={18} className={styles.checkIcon} />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <Link
-                href={plan.ctaHref}
-                className={plan.popular ? "btn-primary" : "btn-secondary"}
-                style={{ width: "100%", justifyContent: "center" }}
+          {activeCatalog.plans.map((plan, idx) => {
+            const hasPublicPrice =
+              activeCatalog.launchStatus === "live" && plan.priceInr !== null;
+            return (
+              <motion.div
+                key={`${activeCatalog.vertical}-${plan.id}`}
+                className={`${styles.pricingCard} ${plan.popular ? styles.popular : ""}`}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
               >
-                {plan.ctaLabel}
-              </Link>
-            </motion.div>
-          ))}
+                {plan.popular && <div className={styles.popularBadge}>Recommended</div>}
+                <h3>{plan.label}</h3>
+                <div className={styles.price}>
+                  {hasPublicPrice ? (
+                    <>
+                      <span className={styles.currency}>₹</span>
+                      <span className={styles.amount}>
+                        {Number(plan.priceInr).toLocaleString("en-IN")}
+                      </span>
+                      <span className={styles.period}>/{plan.billingUnit}</span>
+                    </>
+                  ) : (
+                    <span className={styles.amount} style={{ fontSize: "2.1rem" }}>
+                      Talk to Sales
+                    </span>
+                  )}
+                </div>
+                <p className={styles.planDesc}>{plan.tagline}</p>
+
+                <div className={styles.setupFeeBadge}>
+                  {hasPublicPrice
+                    ? "Instant self-serve activation · 0% Meta markup"
+                    : "Custom scoped rollout with our engineering team"}
+                </div>
+
+                <ul className={styles.featureList}>
+                  {plan.highlights.map((feature, i) => (
+                    <li key={i}>
+                      <CheckCircle2 size={18} className={styles.checkIcon} />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {hasPublicPrice ? (
+                  <Link
+                    href={`/signup?vertical=${encodeURIComponent(
+                      activeCatalog.vertical
+                    )}&plan=${encodeURIComponent(plan.id)}`}
+                    className={plan.popular ? "btn-primary" : "btn-secondary"}
+                    style={{ width: "100%", justifyContent: "center" }}
+                  >
+                    {plan.ctaLabel || `Start ${plan.label}`}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenTalkToSales(plan)}
+                    className={plan.popular ? "btn-primary" : "btn-secondary"}
+                    style={{ width: "100%", justifyContent: "center" }}
+                  >
+                    <MessageSquare size={16} />
+                    <span>Talk to Sales</span>
+                  </button>
+                )}
+              </motion.div>
+            );
+          })}
         </div>
+
+        {/* Inline Talk to Sales Card for Custom & Coming Soon Verticals */}
+        {salesModalPlan && (
+          <div className={styles.salesInlineCard}>
+            <div className={styles.salesInlineHead}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: "1.2rem" }}>
+                  Talk to Sales — {activeCatalog.displayName} ({salesModalPlan.label})
+                </h3>
+                <p style={{ margin: "0.25rem 0 0", fontSize: "0.88rem", color: "var(--text-dark-muted)" }}>
+                  Share your contact details and our engineering team will set up a walkthrough and
+                  tailored rollout for your team.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSalesModalPlan(null)}
+                aria-label="Close sales form"
+                style={{ background: "transparent", border: "none", cursor: "pointer" }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {salesSaved ? (
+              <div
+                style={{
+                  padding: "0.9rem 1rem",
+                  borderRadius: "12px",
+                  background: "rgba(13, 59, 46, 0.08)",
+                  color: "var(--bg-forest)",
+                  fontSize: "0.9rem",
+                  fontWeight: 600,
+                }}
+              >
+                <CheckCircle2
+                  size={16}
+                  style={{ display: "inline", verticalAlign: "text-bottom", marginRight: "6px" }}
+                />
+                Saved! Our sales team will reach out shortly, or{" "}
+                <Link href="/contact" style={{ textDecoration: "underline" }}>
+                  message us directly on WhatsApp
+                </Link>
+                .
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmitSalesInquiry}
+                style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
+              >
+                <div className={styles.salesInlineGrid}>
+                  <input
+                    type="text"
+                    required
+                    value={salesName}
+                    onChange={(e) => setSalesName(e.target.value)}
+                    placeholder="Your Name"
+                    className={styles.salesInlineInput}
+                  />
+                  <input
+                    type="tel"
+                    value={salesPhone}
+                    onChange={(e) => setSalesPhone(e.target.value)}
+                    placeholder="WhatsApp Phone (+91...)"
+                    className={styles.salesInlineInput}
+                  />
+                  <input
+                    type="email"
+                    value={salesEmail}
+                    onChange={(e) => setSalesEmail(e.target.value)}
+                    placeholder="Work Email"
+                    className={styles.salesInlineInput}
+                  />
+                  <input
+                    type="text"
+                    value={salesBusiness}
+                    onChange={(e) => setSalesBusiness(e.target.value)}
+                    placeholder="Business / Brand Name"
+                    className={styles.salesInlineInput}
+                  />
+                </div>
+                {salesError && (
+                  <div style={{ fontSize: "0.84rem", color: "#b45309", fontWeight: 600 }}>
+                    {salesError}
+                  </div>
+                )}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+                  <button type="submit" disabled={salesSubmitting} className="btn-primary">
+                    {salesSubmitting ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" /> Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <MessageSquare size={15} /> Submit Request
+                      </>
+                    )}
+                  </button>
+                  <Link
+                    href={`/contact?vertical=${encodeURIComponent(
+                      activeCatalog.vertical
+                    )}&plan=${encodeURIComponent(salesModalPlan.id)}`}
+                    className="btn-secondary"
+                  >
+                    Open Full Contact Form <ArrowRight size={14} />
+                  </Link>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </section>
 
       {/* ─── 5-DAY TURNKEY SETUP DELIVERABLES ROADMAP ─── */}

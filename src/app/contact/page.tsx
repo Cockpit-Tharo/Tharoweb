@@ -26,9 +26,8 @@ import {
 import { siteConfig } from "@/data/siteConfig";
 import { getAllSectors } from "@/data/sectors";
 import {
-  getSalesWorkspaceSlug,
   mapSectorSlugToCoreVertical,
-  submitWebsiteLead,
+  submitPublicWebsiteLead,
 } from "@/lib/tharoCoreClient";
 
 const quickSectors = [
@@ -40,11 +39,12 @@ const quickSectors = [
 ];
 
 const PLAN_LABELS: Record<string, string> = {
-  standard_pro: "Pro (₹2,999/month)",
-  pro: "Pro (₹2,999/month)",
-  starter: "Pro (₹2,999/month)",
-  enterprise: "Ultra (₹9,999/month)",
+  basic: "Basic (₹2,499/month)",
+  pro: "Pro (₹4,999/month)",
+  standard_pro: "Pro (₹4,999/month)",
+  starter: "Basic (₹2,499/month)",
   ultra: "Ultra (₹9,999/month)",
+  enterprise: "Ultra (₹9,999/month)",
   growth: "Ultra (₹9,999/month)",
   custom: "Custom Deployment & Add-on Modules",
 };
@@ -109,34 +109,23 @@ function ContactContent() {
     setSubmitError(null);
     setSubmitting(true);
 
-    const salesSlug = getSalesWorkspaceSlug();
-    if (!salesSlug) {
-      setLeadSubmitted({ storedInCore: false, waUrl: directWhatsAppUrl });
-      setSubmitting(false);
-      return;
-    }
-
     try {
-      const fullLeadNote = `[Website /contact Inquiry] Contact: ${
-        contactName.trim() || "Visitor"
-      } | Business: ${businessName.trim() || "Not provided"} | Sector: ${selectedSector}${
-        planParam ? ` | Plan: ${PLAN_LABELS[planParam.toLowerCase()] || planParam}` : ""
-      } | Goal: ${customGoal.trim() || "General Demo"}`;
-
-      const res = await submitWebsiteLead(salesSlug, {
-        name: businessName.trim()
-          ? `${contactName.trim() || "Lead"} (${businessName.trim()})`
-          : contactName.trim() || "Website Visitor",
+      const res = await submitPublicWebsiteLead({
+        source: planParam.toLowerCase() === "custom" ? "custom_quote" : "contact_form",
+        name: contactName.trim() || "Website Visitor",
         phone: digits,
-        message: fullLeadNote,
+        businessName: businessName.trim() || undefined,
+        vertical: selectedCoreVertical,
+        recommendedPlanId: planParam || undefined,
+        message: customGoal.trim() || `Inquiry for ${selectedSector}`,
       });
 
       setLeadSubmitted({
-        storedInCore: true,
-        waUrl: res.waUrl || directWhatsAppUrl,
+        storedInCore: Boolean(res?.storedInDatabase),
+        waUrl: directWhatsAppUrl,
       });
     } catch {
-      // Fallback cleanly to direct WhatsApp handoff if backend sales slug is offline or pending
+      // Fallback cleanly to direct WhatsApp handoff if backend is temporarily unreachable
       setLeadSubmitted({
         storedInCore: false,
         waUrl: directWhatsAppUrl,

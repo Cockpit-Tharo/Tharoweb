@@ -478,7 +478,7 @@ function ConnectWhatsAppInner() {
           )}
 
           <a href={workspaceLaunchUrl} className={styles.secondaryBtn}>
-            <span>Open {selectedWorkspace.name} Workspace</span>
+            <span>Skip for now — Open {selectedWorkspace.name} Dashboard</span>
             <ExternalLink size={15} />
           </a>
         </div>

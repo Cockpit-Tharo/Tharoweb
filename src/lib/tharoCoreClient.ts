@@ -13,7 +13,87 @@ export type CanonicalVerticalKey =
   | "retail"
   | "general";
 
-export type SaasPlanTier = "standard_pro" | "enterprise";
+export type SaasPlanTier =
+  | "basic"
+  | "pro"
+  | "ultra"
+  | "custom"
+  | "single_event"
+  | "agency_pack"
+  | "clinic_suite"
+  | "brokerage_suite"
+  | "developer_suite"
+  | "standard_pro"
+  | "enterprise";
+
+export type BillingUnit = "month" | "event" | "seat" | "custom";
+export type VerticalLaunchStatus = "live" | "coming_soon";
+
+export interface VerticalPlanCard {
+  id: string;
+  label: string;
+  tagline: string;
+  priceInr: number | null;
+  annualMonthlyInr?: number | null;
+  billingUnit: BillingUnit;
+  popular?: boolean;
+  ctaLabel: string;
+  highlights: string[];
+  limits: {
+    branches?: number | string;
+    whatsappNumbers?: number | string;
+    seats?: number | string;
+    pipoCredits?: number | string;
+  };
+}
+
+export interface VerticalCatalogDefinition {
+  vertical: string;
+  displayName: string;
+  shortName: string;
+  launchStatus: VerticalLaunchStatus;
+  defaultBillingUnit: BillingUnit;
+  headline: string;
+  plans: VerticalPlanCard[];
+}
+
+export interface SaasPlansResponse {
+  verticalCatalog: VerticalCatalogDefinition;
+  allVerticals: VerticalCatalogDefinition[];
+  cashfreeConfigured: boolean;
+  cashfreeEnvironment: "sandbox" | "production";
+}
+
+export interface PlanQuizRecommendation {
+  vertical: string;
+  launchStatus: VerticalLaunchStatus;
+  recommendedPlanId: string;
+  reason: string;
+  catalogCard: VerticalPlanCard;
+  verticalCatalog: VerticalCatalogDefinition;
+}
+
+export type WebsiteLeadSource =
+  | "contact_form"
+  | "plan_quiz"
+  | "waitlist"
+  | "custom_quote"
+  | "billing_fallback";
+
+export interface WebsiteLeadPayload {
+  source: WebsiteLeadSource;
+  name?: string;
+  email?: string;
+  phone?: string;
+  businessName?: string;
+  vertical?: string;
+  branchCount?: string | number;
+  teamSize?: string | number;
+  recommendedPlanId?: string;
+  quizAnswers?: Record<string, unknown>;
+  message?: string;
+  referrerUrl?: string;
+}
 
 export interface CoreUserSummary {
   id: string;
@@ -95,6 +175,8 @@ export interface CoreCheckoutResponse {
   success: boolean;
   orderId: string;
   paymentSessionId: string;
+  environment?: "sandbox" | "production";
+  simulated?: boolean;
   checkoutUrl: string;
   amountInr: number;
   currency: string;
@@ -390,7 +472,7 @@ export function resolveVerticalDestinationUrl(
     return `${preferredHostUrl.replace(/\/+$/, "")}${suffix}`;
   }
 
-  const baseFallback = (process.env.NEXT_PUBLIC_APP_BASE_URL || "https://app.tharo.tech")
+  const baseFallback = (process.env.NEXT_PUBLIC_APP_BASE_URL || "https://salon.tharo.tech")
     .trim()
     .replace(/\/+$/, "");
   const key = String(vertical || "general").trim().toLowerCase();
@@ -501,14 +583,67 @@ export async function acceptPendingInvite(inviteId: string): Promise<{
   return res;
 }
 
+export async function fetchSaasPlans(vertical?: string): Promise<SaasPlansResponse> {
+  const qs = vertical ? `?vertical=${encodeURIComponent(vertical)}` : "";
+  return coreRequest(`/saas/plans${qs}`, {
+    method: "GET",
+    skipAuth: true,
+  });
+}
+
+export async function recommendSaasPlan(input: {
+  vertical?: string;
+  branchCount?: string | number;
+  teamSize?: string | number;
+  priority?: string;
+}): Promise<PlanQuizRecommendation> {
+  return coreRequest("/saas/recommend-plan", {
+    method: "POST",
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function submitPublicWebsiteLead(input: WebsiteLeadPayload): Promise<{
+  success: boolean;
+  leadId?: string;
+  storedInDatabase: boolean;
+}> {
+  return coreRequest("/public/website-leads", {
+    method: "POST",
+    body: JSON.stringify({
+      ...input,
+      referrerUrl:
+        input.referrerUrl ||
+        (typeof window !== "undefined" ? window.location.href : undefined),
+    }),
+  });
+}
+
 export async function createSaasCheckoutOrder(input: {
   workspaceName: string;
   vertical: CanonicalVerticalKey;
   planTier: SaasPlanTier;
+  returnUrl?: string;
 }): Promise<CoreCheckoutResponse> {
+  const returnUrl =
+    input.returnUrl ||
+    (typeof window !== "undefined" ? `${window.location.origin}/onboarding` : undefined);
   return coreRequest("/saas/checkout", {
     method: "POST",
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      ...input,
+      returnUrl,
+    }),
+  });
+}
+
+export async function completeDevSaasOrder(orderId: string): Promise<{
+  success: boolean;
+  status: string;
+}> {
+  return coreRequest(`/saas/checkout/${encodeURIComponent(orderId)}/dev-complete`, {
+    method: "POST",
   });
 }
 

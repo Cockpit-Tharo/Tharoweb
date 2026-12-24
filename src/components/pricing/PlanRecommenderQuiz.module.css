@@ -1,0 +1,227 @@
+.quizShell {
+  background: var(--surface, #ffffff);
+  border: 1px solid rgba(13, 59, 46, 0.16);
+  border-radius: 20px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--shadow-soft, 0 10px 28px rgba(0, 0, 0, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.quizHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.quizEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--bg-forest, #0d3b2e);
+}
+
+.quizProgress {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dark-muted, #5c6670);
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.questionTitle {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--text-dark, #161616);
+  margin: 0;
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.7rem;
+}
+
+.optionBtn {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 22, 22, 0.14);
+  background: #fdfcf8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.optionBtn:hover {
+  border-color: var(--bg-forest, #0d3b2e);
+  background: #ffffff;
+}
+
+.optionBtnActive {
+  border-color: var(--bg-forest, #0d3b2e);
+  background: rgba(13, 59, 46, 0.06);
+  box-shadow: inset 0 0 0 1px var(--bg-forest, #0d3b2e);
+}
+
+.optionLabel {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-dark, #161616);
+}
+
+.optionMeta {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--bg-forest, #0d3b2e);
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.backBtn {
+  height: 32px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 22, 22, 0.16);
+  background: transparent;
+  color: var(--text-dark, #161616);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.resultCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.15rem;
+  border-radius: 14px;
+  background: rgba(13, 59, 46, 0.04);
+  border: 1px solid rgba(13, 59, 46, 0.18);
+}
+
+.resultTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.resultVertical {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--bg-forest, #0d3b2e);
+  margin-bottom: 0.25rem;
+}
+
+.resultTitle {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--text-dark, #161616);
+  margin: 0 0 0.35rem;
+}
+
+.resultReason {
+  font-size: 0.9rem;
+  color: var(--text-dark-muted, #555555);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.resultActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.salesForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.salesHint {
+  font-size: 0.84rem;
+  color: var(--text-dark, #161616);
+}
+
+.salesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem;
+}
+
+.salesInput {
+  height: 40px;
+  padding: 0 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 22, 22, 0.16);
+  background: #ffffff;
+  font-size: 0.88rem;
+  color: var(--text-dark, #161616);
+}
+
+.savedNotice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  background: rgba(13, 59, 46, 0.1);
+  color: var(--bg-forest, #0d3b2e);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.errorText {
+  font-size: 0.82rem;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.loadingRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.5rem 0;
+  font-size: 0.9rem;
+  color: var(--text-dark-muted, #555);
+}
+
+.spin {
+  animation: quizSpin 0.9s linear infinite;
+}
+
+@keyframes quizSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

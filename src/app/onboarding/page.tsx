@@ -12,96 +12,37 @@ import {
   Loader2,
   MessageSquare,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import styles from "@/components/auth/AuthFlow.module.css";
+import PlanRecommenderQuiz from "@/components/pricing/PlanRecommenderQuiz";
+import { STATIC_VERTICAL_CATALOGS } from "@/data/pricing";
 import {
   CanonicalVerticalKey,
   CoreCheckoutStatusResponse,
   CoreWorkspaceSummary,
   SaasPlanTier,
+  VerticalCatalogDefinition,
+  completeDevSaasOrder,
   createSaasCheckoutOrder,
+  fetchSaasPlans,
   getSaasCheckoutStatus,
   getWorkspaces,
   mapSectorSlugToCoreVertical,
   resolveVerticalDestinationUrl,
+  submitPublicWebsiteLead,
   switchWorkspace,
   tryRefreshSession,
 } from "@/lib/tharoCoreClient";
+import { openCashfreeCheckout } from "@/lib/cashfreeClient";
 
-interface VerticalOption {
-  id: CanonicalVerticalKey;
-  label: string;
-  tag?: string;
-  subtitle: string;
-}
-
-const VERTICAL_OPTIONS: VerticalOption[] = [
-  {
-    id: "salon",
-    label: "Salon & Spa OS",
-    tag: "Flagship",
-    subtitle: "Chair bookings, stylists, billing, packages, and automated WhatsApp reminders.",
-  },
-  {
-    id: "dental",
-    label: "Dental Clinic OS",
-    subtitle: "Patient records, chair schedules, recalls, and billing reminders.",
-  },
-  {
-    id: "broker_os",
-    label: "Real Estate Brokers",
-    subtitle: "Multi-rep WhatsApp teams, mandate properties, and site visits.",
-  },
-  {
-    id: "developer_os",
-    label: "Real Estate Developers",
-    subtitle: "Project inventory, site visits, bookings, and milestone updates.",
-  },
-  {
-    id: "wedding",
-    label: "Events & Weddings",
-    subtitle: "Guestlists, digital QR entry passes, and host WhatsApp lines.",
-  },
-  {
-    id: "retail",
-    label: "Retail & General Operations",
-    subtitle: "Shared WhatsApp inbox, orders, payment links, and workflow automation.",
-  },
-];
-
-interface PlanOption {
-  id: SaasPlanTier;
-  name: string;
-  price: string;
-  period: string;
-  specs: string;
-  tag?: string;
-}
-
-const PLAN_OPTIONS: PlanOption[] = [
-  {
-    id: "standard_pro",
-    name: "Pro",
-    price: "₹2,999",
-    period: "/month",
-    specs: "Up to 5 team members, 2 WhatsApp Business numbers, core workflows, 0% Meta markup.",
-  },
-  {
-    id: "enterprise",
-    name: "Ultra",
-    tag: "Multi-Branch",
-    price: "₹9,999",
-    period: "/month",
-    specs: "Up to 50 team members, 25 WhatsApp Business numbers, multi-branch routing, 0% Meta markup.",
-  },
-];
-
-function resolveInitialPlan(raw: string | null): SaasPlanTier {
+function resolveInitialPlan(raw: string | null): string {
   const p = String(raw || "").trim().toLowerCase();
-  if (p === "enterprise" || p === "ultra" || p === "growth" || p === "custom") {
-    return "enterprise";
-  }
-  return "standard_pro";
+  if (p === "basic" || p === "starter") return "basic";
+  if (p === "ultra" || p === "enterprise") return "ultra";
+  if (p === "custom") return "custom";
+  if (p === "single_event" || p === "agency_pack") return p;
+  return "pro";
 }
 
 function OnboardingContent() {
@@ -116,14 +57,20 @@ function OnboardingContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [existingWorkspaces, setExistingWorkspaces] = useState<CoreWorkspaceSummary[]>([]);
 
+  const [catalogs, setCatalogs] = useState<VerticalCatalogDefinition[]>(STATIC_VERTICAL_CATALOGS);
+  const [cashfreeConfigured, setCashfreeConfigured] = useState<boolean>(true);
+  const [selectionMode, setSelectionMode] = useState<"direct" | "quiz">("direct");
+
   const [workspaceName, setWorkspaceName] = useState("");
-  const [vertical, setVertical] = useState<CanonicalVerticalKey>(
+  const [contactPhone, setContactPhone] = useState("");
+  const [vertical, setVertical] = useState<string>(
     verticalParam ? mapSectorSlugToCoreVertical(verticalParam) : "salon"
   );
-  const [planTier, setPlanTier] = useState<SaasPlanTier>(resolveInitialPlan(planParam));
+  const [planTier, setPlanTier] = useState<string>(resolveInitialPlan(planParam));
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [orderStatus, setOrderStatus] = useState<CoreCheckoutStatusResponse | null>(null);
   const [readyWorkspaceUrl, setReadyWorkspaceUrl] = useState<string | null>(null);
   const [readyTenantId, setReadyTenantId] = useState<string | null>(null);
@@ -132,9 +79,19 @@ function OnboardingContent() {
     let active = true;
     (async () => {
       try {
-        const token = await tryRefreshSession();
+        const [token, plansRes] = await Promise.all([
+          tryRefreshSession(),
+          fetchSaasPlans().catch(() => null),
+        ]);
+        if (!active) return;
+        if (plansRes?.allVerticals && plansRes.allVerticals.length > 0) {
+          setCatalogs(plansRes.allVerticals);
+        }
+        if (typeof plansRes?.cashfreeConfigured === "boolean") {
+          setCashfreeConfigured(plansRes.cashfreeConfigured);
+        }
         if (!token) {
-          if (active) setIsAuthenticated(false);
+          setIsAuthenticated(false);
           return;
         }
         const ws = await getWorkspaces();
@@ -174,6 +131,8 @@ function OnboardingContent() {
               "/"
             )
           );
+        } else if (statusRes.status === "failed") {
+          setErrorMsg("Payment was not completed. Please retry checkout below.");
         }
       } catch (err: unknown) {
         if (active) {
@@ -193,18 +152,82 @@ function OnboardingContent() {
     };
   }, [orderIdParam, isAuthenticated]);
 
+  const activeCatalog =
+    catalogs.find((c) => c.vertical === vertical) || catalogs[0];
+  const isComingSoon = activeCatalog.launchStatus === "coming_soon" || activeCatalog.vertical !== "salon";
+  const selectedPlan =
+    activeCatalog.plans.find((p) => p.id === planTier) || activeCatalog.plans[0];
+  const isSalesOnly = isComingSoon || selectedPlan?.priceInr === null;
+
+  const handleSaveActivationOrSalesLead = async (
+    source: "waitlist" | "custom_quote" | "billing_fallback"
+  ) => {
+    setErrorMsg(null);
+    setIsSubmitting(true);
+    try {
+      await submitPublicWebsiteLead({
+        source,
+        businessName: workspaceName.trim() || undefined,
+        phone: contactPhone.trim() || undefined,
+        vertical: activeCatalog.vertical,
+        recommendedPlanId: selectedPlan.id,
+        message: `Onboarding request (${source}) for ${workspaceName.trim() || "New Business"} — ${activeCatalog.displayName} (${selectedPlan.label}).`,
+      });
+      setLeadSubmitted(true);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Unable to submit request right now.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workspaceName.trim() || isSubmitting) return;
+
+    if (isSalesOnly) {
+      await handleSaveActivationOrSalesLead(isComingSoon ? "waitlist" : "custom_quote");
+      return;
+    }
+
     setErrorMsg(null);
     setIsSubmitting(true);
 
     try {
       const res = await createSaasCheckoutOrder({
         workspaceName: workspaceName.trim(),
-        vertical,
-        planTier,
+        vertical: activeCatalog.vertical as CanonicalVerticalKey,
+        planTier: selectedPlan.id as SaasPlanTier,
+        returnUrl: `${window.location.origin}/onboarding`,
       });
+
+      if (res.simulated) {
+        await completeDevSaasOrder(res.orderId);
+        router.replace(`/onboarding?orderId=${encodeURIComponent(res.orderId)}`);
+        return;
+      }
+
+      if (res.paymentSessionId) {
+        const outcome = await openCashfreeCheckout({
+          paymentSessionId: res.paymentSessionId,
+          environment: res.environment || "sandbox",
+          redirectTarget: "_modal",
+        });
+
+        if (outcome.outcome === "error") {
+          setErrorMsg(outcome.message || "Payment was not completed.");
+          return;
+        }
+        if (outcome.outcome === "dismissed") {
+          setErrorMsg("Payment was not completed. Click Pay & Create Workspace to try again.");
+          return;
+        }
+        if (outcome.outcome === "completed") {
+          router.replace(`/onboarding?orderId=${encodeURIComponent(res.orderId)}`);
+          return;
+        }
+        return;
+      }
 
       if (res.checkoutUrl) {
         const target = new URL(res.checkoutUrl, window.location.origin);
@@ -215,11 +238,14 @@ function OnboardingContent() {
         router.push(`${target.pathname}${target.search}`);
       }
     } catch (err: unknown) {
-      setErrorMsg(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Unable to create payment order right now. Please try again."
-      );
+          : "Unable to create payment order right now. Please try again.";
+      if (msg.toLowerCase().includes("not configured") || msg.toLowerCase().includes("unconfigured")) {
+        setCashfreeConfigured(false);
+      }
+      setErrorMsg(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -323,7 +349,7 @@ function OnboardingContent() {
                   ? "Next step: link your official WhatsApp Business number via Meta Embedded Signup."
                   : orderIdParam
                   ? "Your workspace activates automatically as soon as payment verification finishes."
-                  : "Select your vertical system and plan. Optional add-on modules and capacity top-ups can be adjusted later."}
+                  : "Select your vertical system directly or answer 4 quick questions for a recommendation."}
               </p>
             </div>
             <Link href="/signup" className={styles.outlineBtn}>
@@ -339,7 +365,25 @@ function OnboardingContent() {
             </div>
           )}
 
-          {orderIdParam ? (
+          {leadSubmitted ? (
+            <div className={styles.listStack}>
+              <div className={styles.alertSuccess}>
+                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <div>
+                  <strong>Request saved to our engineering &amp; onboarding desk.</strong>
+                  <div>
+                    We received your setup request for <strong>{workspaceName}</strong> (
+                    {activeCatalog.displayName} &middot; {selectedPlan.label}). Our team will reach out
+                    to activate your workspace shortly.
+                  </div>
+                </div>
+              </div>
+              <Link href="/contact" className={styles.secondaryBtn}>
+                <span>Message Us Directly on WhatsApp</span>
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+          ) : orderIdParam ? (
             readyTenantId ? (
               <div className={styles.listStack}>
                 <div className={styles.alertSuccess}>
@@ -362,7 +406,7 @@ function OnboardingContent() {
                 </Link>
                 {readyWorkspaceUrl && (
                   <a href={readyWorkspaceUrl} className={styles.secondaryBtn}>
-                    <span>Skip &amp; Open Workspace</span>
+                    <span>Skip for now — Open My Dashboard</span>
                     <ArrowRight size={15} />
                   </a>
                 )}
@@ -377,117 +421,230 @@ function OnboardingContent() {
               </div>
             )
           ) : (
-            <form onSubmit={handleCheckout} className={styles.form}>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="ws-name" className={styles.label}>
-                  Business / Brand Name
-                </label>
-                <div className={styles.inputWrap}>
-                  <Building2 size={16} className={styles.inputIcon} />
-                  <input
-                    id="ws-name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    placeholder="e.g. Aura Luxury Salon, Glow Dental Studio"
-                    value={workspaceName}
-                    onChange={(e) => setWorkspaceName(e.target.value)}
-                    className={styles.input}
+            <>
+              <div className={styles.modeTabs} role="tablist" aria-label="Selection method">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectionMode === "direct"}
+                  onClick={() => setSelectionMode("direct")}
+                  className={`${styles.modeTab} ${
+                    selectionMode === "direct" ? styles.modeTabActive : ""
+                  }`}
+                >
+                  Choose Directly
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectionMode === "quiz"}
+                  onClick={() => setSelectionMode("quiz")}
+                  className={`${styles.modeTab} ${
+                    selectionMode === "quiz" ? styles.modeTabActive : ""
+                  }`}
+                >
+                  <Sparkles
+                    size={14}
+                    style={{ display: "inline", verticalAlign: "text-bottom", marginRight: "5px" }}
                   />
-                </div>
+                  Not sure? Take 4-Question Quiz
+                </button>
               </div>
 
-              <div className={styles.fieldGroup}>
-                <span className={styles.label}>Select Product Vertical</span>
-                <div className={styles.verticalGrid}>
-                  {VERTICAL_OPTIONS.map((v) => {
-                    const selected = vertical === v.id;
-                    return (
+              {selectionMode === "quiz" ? (
+                <PlanRecommenderQuiz
+                  initialVertical={vertical}
+                  embeddedMode
+                  onSelectRecommendation={(recVertical, recPlanId) => {
+                    setVertical(recVertical);
+                    setPlanTier(recPlanId);
+                    setSelectionMode("direct");
+                    setLeadSubmitted(false);
+                    setErrorMsg(null);
+                  }}
+                />
+              ) : (
+                <form onSubmit={handleCheckout} className={styles.form}>
+                  <div className={styles.fieldGroup}>
+                    <label htmlFor="ws-name" className={styles.label}>
+                      Business / Brand Name
+                    </label>
+                    <div className="relative" style={{ position: "relative" }}>
+                      <Building2 size={16} className={styles.inputIcon} />
+                      <input
+                        id="ws-name"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        placeholder="e.g. Aura Luxury Salon"
+                        value={workspaceName}
+                        onChange={(e) => setWorkspaceName(e.target.value)}
+                        className={styles.input}
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <span className={styles.label}>Select Product Vertical</span>
+                    <div className={styles.verticalGrid}>
+                      {catalogs.map((v) => {
+                        const selected = activeCatalog.vertical === v.vertical;
+                        return (
+                          <button
+                            key={v.vertical}
+                            type="button"
+                            onClick={() => {
+                              setVertical(v.vertical);
+                              const defaultPlan =
+                                v.plans.find((p) => p.popular)?.id || v.plans[0]?.id || "pro";
+                              setPlanTier(defaultPlan);
+                              setLeadSubmitted(false);
+                              setErrorMsg(null);
+                            }}
+                            className={`${styles.choiceCard} ${
+                              selected ? styles.choiceCardSelected : ""
+                            }`}
+                          >
+                            <div className={styles.choiceTopRow}>
+                              <span className={styles.choiceTitle}>{v.displayName}</span>
+                              <span className={styles.choiceTag}>
+                                {v.launchStatus === "live" ? "Live" : "Talk to Sales"}
+                              </span>
+                            </div>
+                            <span className={styles.choiceDesc}>{v.headline}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {!isComingSoon ? (
+                    <div className={styles.fieldGroup}>
+                      <span className={styles.label}>Select {activeCatalog.shortName} Plan</span>
+                      <div className={styles.planGrid}>
+                        {activeCatalog.plans.map((p) => {
+                          const selected = selectedPlan.id === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setPlanTier(p.id)}
+                              className={`${styles.planCard} ${
+                                selected ? styles.planCardSelected : ""
+                              }`}
+                            >
+                              <div className={styles.choiceTopRow}>
+                                <span className={styles.choiceTitle}>{p.label}</span>
+                                {p.popular && <span className={styles.choiceTag}>Popular</span>}
+                              </div>
+                              <div className={styles.planPrice}>
+                                {p.priceInr !== null ? (
+                                  <>
+                                    ₹{Number(p.priceInr).toLocaleString("en-IN")}
+                                    <span className={styles.planPeriod}>/{p.billingUnit}</span>
+                                  </>
+                                ) : (
+                                  <span>Talk to Sales</span>
+                                )}
+                              </div>
+                              <span className={styles.planSpecs}>{p.tagline}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={styles.alertInfo}>
+                      <strong>{activeCatalog.displayName} — Private Onboarding</strong>
+                      <span>
+                        Leave your phone number below and click Talk to Sales so our team can scope
+                        and configure your setup directly.
+                      </span>
+                      <input
+                        type="tel"
+                        placeholder="WhatsApp / phone number (optional)"
+                        value={contactPhone}
+                        onChange={(e) => setContactPhone(e.target.value)}
+                        className={`${styles.input} ${styles.inputNoIcon}`}
+                      />
+                    </div>
+                  )}
+
+                  {!isSalesOnly && !cashfreeConfigured ? (
+                    <div className={styles.listStack}>
+                      <div className={styles.alertInfo}>
+                        <strong>Priority Activation Mode</strong>
+                        <span>
+                          Online card/UPI checkout is finalizing setup. Request Priority Activation
+                          to reserve your <strong>{selectedPlan.label}</strong> workspace right now.
+                        </span>
+                        <input
+                          type="tel"
+                          placeholder="WhatsApp phone for activation link (optional)"
+                          value={contactPhone}
+                          onChange={(e) => setContactPhone(e.target.value)}
+                          className={`${styles.input} ${styles.inputNoIcon}`}
+                        />
+                      </div>
                       <button
-                        key={v.id}
                         type="button"
-                        onClick={() => setVertical(v.id)}
-                        className={`${styles.choiceCard} ${
-                          selected ? styles.choiceCardSelected : ""
-                        }`}
+                        disabled={isSubmitting || workspaceName.trim().length < 2}
+                        onClick={() => void handleSaveActivationOrSalesLead("billing_fallback")}
+                        className={styles.primarySubmit}
                       >
-                        <div className={styles.choiceTopRow}>
-                          <span className={styles.choiceTitle}>{v.label}</span>
-                          {v.tag && <span className={styles.choiceTag}>{v.tag}</span>}
-                        </div>
-                        <span className={styles.choiceDesc}>{v.subtitle}</span>
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 size={16} className={styles.spin} />
+                            <span>Saving Request...</span>
+                          </>
+                        ) : (
+                          <>
+                            <MessageSquare size={16} />
+                            <span>Request Priority Activation</span>
+                            <ArrowRight size={16} />
+                          </>
+                        )}
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || workspaceName.trim().length < 2}
+                      className={styles.primarySubmit}
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 size={16} className={styles.spin} />
+                          <span>{isSalesOnly ? "Submitting Request..." : "Opening Cashfree..."}</span>
+                        </>
+                      ) : isSalesOnly ? (
+                        <>
+                          <MessageSquare size={16} />
+                          <span>Talk to Sales</span>
+                          <ArrowRight size={16} />
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard size={16} />
+                          <span>
+                            Pay ₹{Number(selectedPlan.priceInr).toLocaleString("en-IN")} &amp; Create Workspace
+                          </span>
+                          <ArrowRight size={16} />
+                        </>
+                      )}
+                    </button>
+                  )}
 
-              <div className={styles.fieldGroup}>
-                <span className={styles.label}>Select Standardized Plan</span>
-                <div className={styles.planGrid}>
-                  {PLAN_OPTIONS.map((p) => {
-                    const selected = planTier === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setPlanTier(p.id)}
-                        className={`${styles.planCard} ${
-                          selected ? styles.planCardSelected : ""
-                        }`}
-                      >
-                        <div className={styles.choiceTopRow}>
-                          <span className={styles.choiceTitle}>{p.name}</span>
-                          {p.tag && <span className={styles.choiceTag}>{p.tag}</span>}
-                        </div>
-                        <div className={styles.planPrice}>
-                          {p.price}
-                          <span className={styles.planPeriod}>{p.period}</span>
-                        </div>
-                        <span className={styles.planSpecs}>{p.specs}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className={styles.alertInfo}>
-                <span>
-                  <strong>Transparent Billing:</strong> You pay only for your Tharo workspace
-                  subscription today. Meta charges you directly per message at 0% markup. Optional
-                  add-on modules and top-ups can be enabled anytime later.
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting || workspaceName.trim().length < 2}
-                className={styles.primarySubmit}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 size={16} className={styles.spin} />
-                    <span>Creating Payment Order...</span>
-                  </>
-                ) : (
-                  <>
-                    <CreditCard size={16} />
-                    <span>
-                      Continue to Payment ({planTier === "enterprise" ? "₹9,999/mo" : "₹2,999/mo"})
-                    </span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-
-              <p className={styles.footerNote}>
-                Need custom deployment onboarding or bespoke pricing?{" "}
-                <Link href="/contact?plan=custom" className={styles.helperLink}>
-                  Speak with Engineering
-                </Link>
-              </p>
-            </form>
+                  <p className={styles.footerNote}>
+                    Need custom deployment onboarding or bespoke workflows?{" "}
+                    <Link href="/contact?plan=custom" className={styles.helperLink}>
+                      Talk to Engineering
+                    </Link>
+                  </p>
+                </form>
+              )}
+            </>
           )}
         </div>
       </div>
