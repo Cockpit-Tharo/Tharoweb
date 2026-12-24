@@ -18,6 +18,7 @@ import {
   MessageSquare,
   Plus,
   ShieldAlert,
+  ShieldCheck,
   User,
 } from "lucide-react";
 import styles from "./AuthFlow.module.css";
@@ -46,6 +47,15 @@ const VERTICAL_LABELS: Record<string, string> = {
   wedding: "Events & Wedding OS",
   retail: "Retail & General OS",
   general: "Business Workspace",
+};
+
+const PLAN_LABELS: Record<string, string> = {
+  basic: "Basic · ₹2,499/mo",
+  pro: "Pro · ₹4,999/mo",
+  standard_pro: "Pro · ₹4,999/mo",
+  ultra: "Ultra · ₹9,999/mo",
+  enterprise: "Ultra · ₹9,999/mo",
+  custom: "Custom Scale · Sales",
 };
 
 function sanitizeNextPath(raw: string | null): string | null {
@@ -152,7 +162,6 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
         return;
       }
 
-      // Brand-new SaaS buyers with no existing workspace or invites go straight to vertical + plan selection
       if (workspaces.length === 0 && invites.length === 0) {
         router.push(buildOnboardingHref());
         return;
@@ -252,6 +261,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <div>
+                <div className={styles.eyebrowLabel}>Signed In Account</div>
                 <h1 className={styles.pageTitle}>
                   Welcome back, {signedInUser.name.split(" ")[0]}.
                 </h1>
@@ -349,11 +359,10 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
               </div>
             ) : (
               <div className={styles.alertInfo}>
-                <strong>No workspace created for this account yet.</strong>
+                <strong>No workspace activated for this account yet.</strong>
                 <span>
-                  Choose your vertical (such as Salon &amp; Spa OS) and subscription plan to
-                  activate your workspace, or ask your workspace admin to invite{" "}
-                  <strong>{signedInUser.email}</strong>.
+                  Choose your vertical and plan to launch your workspace, or ask your team owner to
+                  invite <strong>{signedInUser.email}</strong>.
                 </span>
                 <div>
                   <button type="button" onClick={handleCopyEmail} className={styles.outlineBtn}>
@@ -367,9 +376,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
             <Link href={buildOnboardingHref()} className={styles.primarySubmit}>
               <Plus size={16} />
               <span>
-                {activeWorkspaces.length > 0
-                  ? "Create New Workspace"
-                  : "Choose Product & Plan"}
+                {activeWorkspaces.length > 0 ? "Create New Workspace" : "Choose Product & Plan"}
               </span>
             </Link>
           </div>
@@ -378,45 +385,119 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
+  const selectedVerticalLabel = verticalParam
+    ? VERTICAL_LABELS[verticalParam.toLowerCase()] || verticalParam
+    : null;
+  const selectedPlanLabel = planParam
+    ? PLAN_LABELS[planParam.toLowerCase()] || planParam
+    : null;
+
   return (
     <section className={styles.pageSection}>
-      <div className={`${styles.flowShell} ${styles.narrowShell}`}>
-        <div className={styles.stepperRow} aria-label="Onboarding steps">
-          <div className={`${styles.stepItem} ${styles.stepItemActive}`}>
-            <span className={styles.stepNum}>1</span>
-            <span className={styles.stepText}>Account</span>
+      <div className={styles.editorialGrid}>
+        {/* Left: Deep Forest Editorial Atelier Panel */}
+        <aside className={styles.editorialAside}>
+          <div className={styles.asideBackdrop}>
+            <Image
+              src="/images/hero-craft-desk.jpg"
+              alt="Tharo Studio Craft"
+              fill
+              priority
+              sizes="(max-width: 920px) 100vw, 480px"
+              className={styles.asideImage}
+            />
+            <div className={styles.asideScrim} />
           </div>
-          <span className={styles.stepConnector} />
-          <div className={styles.stepItem}>
-            <span className={styles.stepNum}>2</span>
-            <span className={styles.stepText}>Plan &amp; Pay</span>
-          </div>
-          <span className={styles.stepConnector} />
-          <div className={styles.stepItem}>
-            <span className={styles.stepNum}>3</span>
-            <span className={styles.stepText}>Connect WhatsApp</span>
-          </div>
-        </div>
 
-        <div className={styles.card}>
-          <div>
-            <div className={styles.brandMarkRow}>
+          <div className={styles.asideInner}>
+            <div className={styles.asideBrand}>
               <Image
-                src="/images/tharo-emblem-dark.png"
+                src="/images/tharo-emblem-pure-white.png"
                 alt="Tharo Technologies"
                 width={32}
                 height={32}
                 style={{ objectFit: "contain" }}
               />
-              <span className={styles.label}>Tharo Technologies Platform</span>
+              <span>THARO.TECH STUDIO</span>
+            </div>
+
+            <div className={styles.asideCopyBlock}>
+              <h2 className={styles.asideHeadline}>
+                One workspace,{" "}
+                <em className={styles.asideHeadlineItalic}>every client touchpoint.</em>
+              </h2>
+              <p className={styles.asideDesc}>
+                Manage official Meta WhatsApp conversations, calendar slots, GST billing, and Pipo
+                voice automation from one calm operating system.
+              </p>
+
+              {(selectedVerticalLabel || selectedPlanLabel) && (
+                <div className={styles.selectionCallout}>
+                  <span className={styles.selectionKicker}>Selected Configuration</span>
+                  <div className={styles.selectionValue}>
+                    {[selectedVerticalLabel, selectedPlanLabel].filter(Boolean).join(" · ")}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.asideFooter}>
+              <ul className={styles.proofList}>
+                <li>
+                  <ShieldCheck size={15} className={styles.proofIcon} />
+                  <span>0% markup on official Meta WhatsApp Cloud rates</span>
+                </li>
+                <li>
+                  <ShieldCheck size={15} className={styles.proofIcon} />
+                  <span>Keep your existing WhatsApp Business App number (CoEx)</span>
+                </li>
+                <li>
+                  <ShieldCheck size={15} className={styles.proofIcon} />
+                  <span>Single cross-domain sign-in across every Tharo app</span>
+                </li>
+              </ul>
+
+              <div className={styles.asideSteps}>
+                <div className={`${styles.asideStep} ${styles.asideStepActive}`}>
+                  <span className={styles.asideStepNum}>01</span>
+                  <span>Account</span>
+                </div>
+                <span className={styles.asideStepLine} />
+                <div className={styles.asideStep}>
+                  <span className={styles.asideStepNum}>02</span>
+                  <span>Plan &amp; Pay</span>
+                </div>
+                <span className={styles.asideStepLine} />
+                <div className={styles.asideStep}>
+                  <span className={styles.asideStepNum}>03</span>
+                  <span>WhatsApp</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Right: Tactile Warm-Paper Form Folio */}
+        <div className={styles.editorialFormCard}>
+          <div className={styles.formTopHeader}>
+            <div className={styles.eyebrowLabel}>
+              {mode === "signup" ? "Step 01 · Account Registration" : "Workspace Sign In"}
             </div>
             <h1 className={styles.pageTitle}>
-              {mode === "signup" ? "Create your workspace account." : "Sign in to Tharo OS."}
+              {mode === "signup" ? (
+                <>
+                  Begin your <em className={styles.titleItalic}>workspace.</em>
+                </>
+              ) : (
+                <>
+                  Welcome <em className={styles.titleItalic}>back.</em>
+                </>
+              )}
             </h1>
             <p className={styles.pageSubtitle}>
               {mode === "signup"
-                ? "Step 1 of 3: Set up your login first, then pick your business system and connect WhatsApp."
-                : "Sign in once to access your workspaces, finish checkout, or connect your WhatsApp number."}
+                ? "Create your login credentials first, then select your product tier and link WhatsApp."
+                : "Sign in once to switch workspaces, resume onboarding, or open your live OS."}
             </p>
           </div>
 
@@ -501,7 +582,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
 
             <div className={styles.fieldGroup}>
               <label htmlFor="auth-password" className={styles.label}>
-                Password (minimum 8 characters)
+                Password <span className={styles.labelMuted}>(minimum 8 characters)</span>
               </label>
               <div className={styles.inputWrap}>
                 <Lock size={16} className={styles.inputIcon} />
@@ -576,7 +657,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                   <span>
                     {mode === "signup" ? "Continue to Plan Selection" : "Sign In & Continue"}
                   </span>
-                  <ArrowRight size={16} />
+                  <ArrowRight size={16} className={styles.submitArrow} />
                 </>
               )}
             </button>
@@ -591,9 +672,9 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
             <Link href="/privacy" className={styles.helperLink}>
               Privacy Policy
             </Link>
-            . Need custom setup assistance?{" "}
+            . Need custom setup help?{" "}
             <Link href="/contact" className={styles.helperLink}>
-              Talk to an engineer
+              Talk to Sales
             </Link>
             .
           </p>
