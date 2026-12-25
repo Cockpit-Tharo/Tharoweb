@@ -185,6 +185,10 @@ export default function Footer() {
                 Terms of Service
               </Link>
               <span className={styles.legalDivider}>·</span>
+              <Link href="/refunds" className={styles.legalLink}>
+                Refunds &amp; Cancellations
+              </Link>
+              <span className={styles.legalDivider}>·</span>
               <Link href="/data-deletion" className={styles.legalLink}>
                 Data Deletion
               </Link>

@@ -129,6 +129,25 @@ export default function TermsPage() {
             </p>
           </section>
 
+          <section className={styles.sectionBlock}>
+            <h2 className={styles.sectionTitle}>
+              <span className={styles.sectionNum}>07</span>
+              <span>Cancellations &amp; Refunds Policy</span>
+            </h2>
+            <p className={styles.paragraph}>
+              Workspace Owners may cancel recurring plans anytime before the next billing renewal
+              date to prevent future charges, while retaining access through the end of the paid
+              cycle. Active subscription periods and consumed credit packs are non-refundable except
+              for verified duplicate charges, unresolved provisioning failures, or our 5-business-day
+              turnkey setup SLA guarantee. Approved refunds are settled to the original payment
+              method within 5–7 business days. Read our full{" "}
+              <Link href="/refunds" style={{ textDecoration: "underline", fontWeight: 600 }}>
+                Refunds &amp; Cancellations Policy
+              </Link>
+              .
+            </p>
+          </section>
+
           <div className={styles.contactBox}>
             <div className={styles.contactInfo}>
               <h3>Enterprise Contracts &amp; SLA Briefing</h3>
