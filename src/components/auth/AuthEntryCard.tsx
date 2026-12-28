@@ -173,6 +173,8 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
 
   const planParam = searchParams.get("plan") || "";
   const verticalParam = searchParams.get("vertical") || searchParams.get("sector") || "";
+  const lockedParam = searchParams.get("locked") === "1";
+  const manageParam = searchParams.get("manage") === "1";
   const nextParam = sanitizeNextPath(searchParams.get("next"));
 
   const isSignup = initialMode === "signup";
@@ -209,9 +211,10 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     const qs = new URLSearchParams();
     if (verticalParam) qs.set("vertical", verticalParam);
     if (planParam) qs.set("plan", planParam);
+    if (lockedParam) qs.set("locked", "1");
     const query = qs.toString();
     return query ? `/onboarding?${query}` : "/onboarding";
-  }, [verticalParam, planParam]);
+  }, [verticalParam, planParam, lockedParam]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -227,9 +230,22 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
         if (!token || !active) return;
         const ws = await getWorkspaces();
         if (!active) return;
+        const workspaces = ws.activeWorkspaces || [];
+        const invites = ws.pendingInvites || [];
+        if (!isSignup && !manageParam && !nextParam && workspaces.length === 1 && invites.length === 0) {
+          const onlyWs = workspaces[0];
+          setOpeningWorkspaceId(onlyWs.tenantId);
+          try {
+            await switchWorkspace(onlyWs.tenantId);
+            window.location.href = resolveVerticalDestinationUrl(onlyWs.vertical, onlyWs.hostUrl, "/");
+            return;
+          } catch {
+            if (active) setOpeningWorkspaceId(null);
+          }
+        }
         setSignedInUser(ws.user);
-        setActiveWorkspaces(ws.activeWorkspaces || []);
-        setPendingInvites(ws.pendingInvites || []);
+        setActiveWorkspaces(workspaces);
+        setPendingInvites(invites);
       } catch {
         // No active session
       } finally {
@@ -239,10 +255,10 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isSignup, manageParam, nextParam]);
 
   const finishAuthenticatedSession = useCallback(
-    (authRes: CoreAuthResponse) => {
+    async (authRes: CoreAuthResponse) => {
       const workspaces = authRes.activeWorkspaces || [];
       const invites = authRes.pendingInvites || [];
 
@@ -256,11 +272,25 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
         return;
       }
 
+      // Unified SSO auto-launch: returning user with 1 paid workspace lands directly inside their live OS
+      // (identical experience whether they log in via tharo.tech/login or salon.tharo.tech/login)
+      if (!isSignup && !manageParam && workspaces.length === 1 && invites.length === 0) {
+        const onlyWs = workspaces[0];
+        setOpeningWorkspaceId(onlyWs.tenantId);
+        try {
+          await switchWorkspace(onlyWs.tenantId);
+          window.location.href = resolveVerticalDestinationUrl(onlyWs.vertical, onlyWs.hostUrl, "/");
+          return;
+        } catch {
+          setOpeningWorkspaceId(null);
+        }
+      }
+
       setSignedInUser(authRes.user);
       setActiveWorkspaces(workspaces);
       setPendingInvites(invites);
     },
-    [nextParam, router, buildOnboardingHref]
+    [nextParam, router, buildOnboardingHref, isSignup, manageParam]
   );
 
   const handleVerifyOtpCode = useCallback(
@@ -991,9 +1021,19 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
               Create your <em className={styles.titleItalic}>account.</em>
             </h1>
             <p className={styles.pageSubtitle}>
-              Verify your WhatsApp number, then choose your plan.
+              {lockedParam && verticalParam.toLowerCase() === "salon"
+                ? "Salon & Spa OS is pre-selected. Verify your WhatsApp number to complete your salon setup."
+                : "Verify your WhatsApp number, then choose your plan."}
             </p>
           </div>
+
+          {lockedParam && verticalParam.toLowerCase() === "salon" && (
+            <div className={styles.alertSuccess}>
+              <span>
+                Creating a new <strong>Salon &amp; Spa OS</strong> workspace.
+              </span>
+            </div>
+          )}
 
           {errorMsg && (
             <div role="alert" className={styles.alertError}>
@@ -1119,7 +1159,10 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
             <div className={styles.switchRow}>
               <span>
                 Already have an account?{" "}
-                <Link href="/login" className={styles.textActionLink}>
+                <Link
+                  href={lockedParam || verticalParam ? `/login${verticalParam ? `?vertical=${encodeURIComponent(verticalParam)}${lockedParam ? "&locked=1" : ""}` : ""}` : "/login"}
+                  className={styles.textActionLink}
+                >
                   Sign in
                 </Link>
               </span>

@@ -81,6 +81,10 @@ function OnboardingContent() {
   const orderIdParam = searchParams.get("orderId") || "";
   const verticalParam = searchParams.get("vertical") || searchParams.get("sector") || "";
   const planParam = searchParams.get("plan") || "";
+  const lockedParam = searchParams.get("locked") === "1";
+
+  const [industryUnlocked, setIndustryUnlocked] = useState(false);
+  const isVerticalLocked = Boolean(lockedParam && verticalParam && !industryUnlocked);
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -300,6 +304,7 @@ function OnboardingContent() {
     qs.set("next", "/onboarding");
     if (verticalParam) qs.set("vertical", verticalParam);
     if (planParam) qs.set("plan", planParam);
+    if (lockedParam) qs.set("locked", "1");
 
     return (
       <section className={styles.pageSection}>
@@ -530,40 +535,65 @@ function OnboardingContent() {
 
                       <div className={styles.fieldGroup}>
                         <span className={styles.label}>Industry</span>
-                        <div className={styles.verticalGrid}>
-                          {catalogs.map((v) => {
-                            const selected = activeCatalog.vertical === v.vertical;
-                            const Icon = getVerticalIcon(v.vertical);
-                            return (
+                        {isVerticalLocked ? (
+                          <div className={`${styles.choiceCard} ${styles.choiceCardSelected}`}>
+                            <div className={styles.choiceTopRow}>
+                              <span className={styles.choiceIconTitle}>
+                                {(() => {
+                                  const LockedIcon = getVerticalIcon(activeCatalog.vertical);
+                                  return <LockedIcon size={14} className={styles.choiceIcon} />;
+                                })()}
+                                <span className={styles.choiceTitle}>{activeCatalog.displayName}</span>
+                              </span>
                               <button
-                                key={v.vertical}
                                 type="button"
-                                onClick={() => {
-                                  setVertical(v.vertical);
-                                  const defaultPlan =
-                                    v.plans.find((p) => p.popular)?.id || v.plans[0]?.id || "pro";
-                                  setPlanTier(defaultPlan);
-                                  setLeadSubmitted(false);
-                                  setErrorMsg(null);
-                                }}
-                                className={`${styles.choiceCard} ${
-                                  selected ? styles.choiceCardSelected : ""
-                                }`}
+                                onClick={() => setIndustryUnlocked(true)}
+                                className={styles.choiceTag}
+                                style={{ cursor: "pointer" }}
                               >
-                                <div className={styles.choiceTopRow}>
-                                  <span className={styles.choiceIconTitle}>
-                                    <Icon size={14} className={styles.choiceIcon} />
-                                    <span className={styles.choiceTitle}>{v.shortName}</span>
-                                  </span>
-                                  <span className={styles.choiceTag}>
-                                    {v.launchStatus === "live" ? "Live" : "Sales"}
-                                  </span>
-                                </div>
-                                <span className={styles.choiceDesc}>{sanitizeCopy(v.headline)}</span>
+                                Switch
                               </button>
-                            );
-                          })}
-                        </div>
+                            </div>
+                            <span className={styles.choiceDesc}>
+                              Pre-selected for your workspace — complete your {activeCatalog.shortName} plan below.
+                            </span>
+                          </div>
+                        ) : (
+                          <div className={styles.verticalGrid}>
+                            {catalogs.map((v) => {
+                              const selected = activeCatalog.vertical === v.vertical;
+                              const Icon = getVerticalIcon(v.vertical);
+                              return (
+                                <button
+                                  key={v.vertical}
+                                  type="button"
+                                  onClick={() => {
+                                    setVertical(v.vertical);
+                                    const defaultPlan =
+                                      v.plans.find((p) => p.popular)?.id || v.plans[0]?.id || "pro";
+                                    setPlanTier(defaultPlan);
+                                    setLeadSubmitted(false);
+                                    setErrorMsg(null);
+                                  }}
+                                  className={`${styles.choiceCard} ${
+                                    selected ? styles.choiceCardSelected : ""
+                                  }`}
+                                >
+                                  <div className={styles.choiceTopRow}>
+                                    <span className={styles.choiceIconTitle}>
+                                      <Icon size={14} className={styles.choiceIcon} />
+                                      <span className={styles.choiceTitle}>{v.shortName}</span>
+                                    </span>
+                                    <span className={styles.choiceTag}>
+                                      {v.launchStatus === "live" ? "Live" : "Sales"}
+                                    </span>
+                                  </div>
+                                  <span className={styles.choiceDesc}>{sanitizeCopy(v.headline)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
 
                       {!isComingSoon ? (
