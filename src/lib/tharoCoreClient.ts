@@ -582,6 +582,19 @@ export async function loginUser(input: {
   return res;
 }
 
+export async function googleSignIn(input: {
+  credential: string;
+  totpCode?: string;
+}): Promise<CoreAuthResponse> {
+  const res = await coreRequest<CoreAuthResponse>("/auth/google", {
+    method: "POST",
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+  storeAuthSession({ accessToken: res.accessToken, user: res.user });
+  return res;
+}
+
 export async function logoutUser(): Promise<void> {
   try {
     await coreRequest("/auth/logout", { method: "POST", retryOn401: false });

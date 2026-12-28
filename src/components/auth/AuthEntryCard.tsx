@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import styles from "./AuthFlow.module.css";
 import OnboardingShowcase from "./OnboardingShowcase";
+import GoogleSignInButton from "./GoogleSignInButton";
 import {
   CoreApiError,
   CoreAuthResponse,
@@ -29,6 +30,7 @@ import {
   CoreWorkspaceSummary,
   acceptPendingInvite,
   getWorkspaces,
+  googleSignIn,
   loginUser,
   logoutUser,
   requestLoginOtp,
@@ -187,6 +189,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [requiresTotp, setRequiresTotp] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+  const [pendingGoogleCredential, setPendingGoogleCredential] = useState<string | null>(null);
 
   // WhatsApp OTP challenge state
   const [otpChallenge, setOtpChallenge] = useState<CoreOtpChallengeResponse | null>(null);
@@ -291,6 +294,39 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
       setPendingInvites(invites);
     },
     [nextParam, router, buildOnboardingHref, isSignup, manageParam]
+  );
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string, explicitTotp?: string) => {
+      if (!credential || submitting) return;
+      setErrorMsg(null);
+      setSubmitting(true);
+      try {
+        const authRes = await googleSignIn({
+          credential,
+          ...(explicitTotp ? { totpCode: explicitTotp } : {}),
+        });
+        setPendingGoogleCredential(null);
+        setRequiresTotp(false);
+        setTotpCode("");
+        await finishAuthenticatedSession(authRes);
+      } catch (err: unknown) {
+        if (err instanceof CoreApiError && (err.requires2FA || err.code === "TOTP_REQUIRED" || err.code === "INVALID_TOTP")) {
+          setPendingGoogleCredential(credential);
+          setRequiresTotp(true);
+          setTotpCode("");
+          setErrorMsg(err.code === "INVALID_TOTP" ? "Invalid 6-digit authenticator code." : null);
+        } else {
+          setPendingGoogleCredential(null);
+          setErrorMsg(
+            err instanceof Error ? err.message : "Google sign-in failed. Please try again."
+          );
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [submitting, finishAuthenticatedSession]
   );
 
   const handleVerifyOtpCode = useCallback(
@@ -488,6 +524,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     setPendingInvites([]);
     setRequiresTotp(false);
     setTotpCode("");
+    setPendingGoogleCredential(null);
     setOtpChallenge(null);
   };
 
@@ -793,6 +830,119 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
+  // Dedicated Google Sign-In TOTP challenge view (works cleanly from both /login and /signup)
+  if (pendingGoogleCredential && requiresTotp) {
+    return (
+      <section className={styles.pageSection}>
+        <div className={styles.editorialGrid}>
+          {isSignup ? (
+            <OnboardingShowcase />
+          ) : (
+            <aside className={styles.mediaPanel}>
+              <Image
+                src="/images/auth-reception.jpg"
+                alt="Minimalist boutique reception desk in walnut and travertine"
+                fill
+                priority
+                sizes="(max-width: 900px) 100vw, 440px"
+                className={styles.mediaImg}
+              />
+              <div className={styles.mediaScrim} aria-hidden="true" />
+              <div className={styles.mediaOverlay}>
+                <p className={styles.mediaCaption}>Pick up right where your team left off.</p>
+              </div>
+            </aside>
+          )}
+
+          <div className={styles.formPanel}>
+            <div className={styles.headerBlock}>
+              <span className={styles.stepLabel}>Two-Factor Verification</span>
+              <h1 className={styles.pageTitle}>
+                Enter your <em className={styles.titleItalic}>code.</em>
+              </h1>
+              <p className={styles.pageSubtitle}>
+                Enter the 6-digit code from your authenticator app to finish signing in with Google.
+              </p>
+            </div>
+
+            {errorMsg && (
+              <div role="alert" className={styles.alertError}>
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleanTotp = totpCode.replace(/\D/g, "").slice(0, 6);
+                if (cleanTotp.length !== 6) {
+                  setErrorMsg("Enter the 6-digit code from your authenticator app.");
+                  return;
+                }
+                void handleGoogleCredential(pendingGoogleCredential, cleanTotp);
+              }}
+              className={styles.form}
+            >
+              <div className={styles.fieldGroup}>
+                <label htmlFor="google-totp" className={styles.label}>
+                  Authenticator code (6 digits)
+                </label>
+                <input
+                  id="google-totp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                  required
+                  placeholder="000000"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className={styles.input}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || totpCode.replace(/\D/g, "").length !== 6}
+                className={styles.primarySubmit}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={15} className={styles.spin} />
+                    <span>Verifying...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Verify &amp; sign in</span>
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className={styles.otpMetaRow}>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingGoogleCredential(null);
+                  setRequiresTotp(false);
+                  setTotpCode("");
+                  setErrorMsg(null);
+                }}
+                className={styles.textBtn}
+              >
+                <ArrowLeft size={12} style={{ display: "inline", marginRight: "4px" }} />
+                Change account
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   // Dedicated Sign In (/login)
   if (!isSignup) {
     return (
@@ -993,6 +1143,14 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
               </button>
             </form>
 
+            {!requiresTotp && (
+              <GoogleSignInButton
+                onCredential={(cred) => void handleGoogleCredential(cred)}
+                onError={(msg) => setErrorMsg(msg)}
+                text="signin_with"
+              />
+            )}
+
             <div className={styles.authMetaFooter}>
               <div className={styles.switchRow}>
                 <span>New to Tharo?</span>
@@ -1154,6 +1312,12 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
               )}
             </button>
           </form>
+
+          <GoogleSignInButton
+            onCredential={(cred) => void handleGoogleCredential(cred)}
+            onError={(msg) => setErrorMsg(msg)}
+            text="signup_with"
+          />
 
           <div className={styles.authMetaFooter}>
             <div className={styles.switchRow}>
