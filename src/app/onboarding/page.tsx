@@ -2,19 +2,26 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  Calendar,
+  Check,
   CheckCircle2,
   CreditCard,
+  Home,
   Loader2,
   MessageSquare,
+  Scissors,
   ShieldAlert,
-  Sparkles,
+  Stethoscope,
 } from "lucide-react";
 import styles from "@/components/auth/AuthFlow.module.css";
+import OnboardingStepper from "@/components/auth/OnboardingStepper";
 import PlanRecommenderQuiz from "@/components/pricing/PlanRecommenderQuiz";
 import { STATIC_VERTICAL_CATALOGS } from "@/data/pricing";
 import {
@@ -45,9 +52,31 @@ function resolveInitialPlan(raw: string | null): string {
   return "pro";
 }
 
+function getVerticalIcon(vertical: string) {
+  switch (vertical) {
+    case "salon":
+      return Scissors;
+    case "wedding":
+      return Calendar;
+    case "dental":
+      return Stethoscope;
+    case "broker_os":
+      return Home;
+    case "developer_os":
+    default:
+      return Building2;
+  }
+}
+
+function sanitizeCopy(text?: string | null): string {
+  if (!text) return "";
+  return text.replace(/\s*[\u2014\u2013]\s*/g, ": ");
+}
+
 function OnboardingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const prefersReducedMotion = useReducedMotion();
 
   const orderIdParam = searchParams.get("orderId") || "";
   const verticalParam = searchParams.get("vertical") || searchParams.get("sector") || "";
@@ -109,7 +138,6 @@ function OnboardingContent() {
     };
   }, []);
 
-  // Poll order status when returning from Cashfree checkout to tharo.tech/onboarding?orderId=...
   useEffect(() => {
     if (!orderIdParam || !isAuthenticated) return;
     let active = true;
@@ -154,7 +182,8 @@ function OnboardingContent() {
 
   const activeCatalog =
     catalogs.find((c) => c.vertical === vertical) || catalogs[0];
-  const isComingSoon = activeCatalog.launchStatus === "coming_soon" || activeCatalog.vertical !== "salon";
+  const isComingSoon =
+    activeCatalog.launchStatus === "coming_soon" || activeCatalog.vertical !== "salon";
   const selectedPlan =
     activeCatalog.plans.find((p) => p.id === planTier) || activeCatalog.plans[0];
   const isSalesOnly = isComingSoon || selectedPlan?.priceInr === null;
@@ -171,7 +200,7 @@ function OnboardingContent() {
         phone: contactPhone.trim() || undefined,
         vertical: activeCatalog.vertical,
         recommendedPlanId: selectedPlan.id,
-        message: `Onboarding request (${source}) for ${workspaceName.trim() || "New Business"} — ${activeCatalog.displayName} (${selectedPlan.label}).`,
+        message: `Onboarding request (${source}) for ${workspaceName.trim() || "New Business"}: ${activeCatalog.displayName} (${selectedPlan.label}).`,
       });
       setLeadSubmitted(true);
     } catch (err: unknown) {
@@ -219,7 +248,7 @@ function OnboardingContent() {
           return;
         }
         if (outcome.outcome === "dismissed") {
-          setErrorMsg("Payment was not completed. Click Pay & Create Workspace to try again.");
+          setErrorMsg("Payment was not completed. Click Pay & Launch to try again.");
           return;
         }
         if (outcome.outcome === "completed") {
@@ -254,11 +283,11 @@ function OnboardingContent() {
   if (checkingAuth) {
     return (
       <section className={styles.pageSection}>
-        <div className={styles.flowShell}>
+        <div className={`${styles.flowShell} ${styles.narrowShell}`}>
           <div className={styles.card}>
             <div className={styles.loadingCenter}>
-              <Loader2 size={18} className={styles.spin} />
-              <span>Loading workspace setup...</span>
+              <Loader2 size={16} className={styles.spin} />
+              <span>Loading setup...</span>
             </div>
           </div>
         </div>
@@ -274,18 +303,38 @@ function OnboardingContent() {
 
     return (
       <section className={styles.pageSection}>
-        <div className={`${styles.flowShell} ${styles.narrowShell}`}>
-          <div className={styles.card}>
-            <div>
-              <h1 className={styles.pageTitle}>Create your account first.</h1>
+        <div className={styles.editorialGrid}>
+          <aside className={styles.mediaPanel}>
+            <Image
+              src="/images/auth-reception.jpg"
+              alt="Minimalist modern reception desk"
+              fill
+              priority
+              sizes="(max-width: 900px) 100vw, 440px"
+              className={styles.mediaImg}
+            />
+            <div className={styles.mediaScrim} aria-hidden="true" />
+            <div className={styles.mediaOverlay}>
+              <p className={styles.mediaCaption}>Save your setup under one login.</p>
+            </div>
+          </aside>
+
+          <div className={styles.formPanel}>
+            <div className={styles.headerBlock}>
+              <span className={styles.stepLabel}>Step 1 of 3</span>
+              <h1 className={styles.pageTitle}>
+                Create your <em className={styles.titleItalic}>account first.</em>
+              </h1>
               <p className={styles.pageSubtitle}>
-                Step 1 requires signing in or creating your Tharo Technologies account before
-                selecting a product plan and connecting WhatsApp.
+                Sign in or register before choosing your plan and connecting WhatsApp.
               </p>
             </div>
             <Link href={`/signup?${qs.toString()}`} className={styles.primarySubmit}>
-              <span>Create Account or Sign In</span>
-              <ArrowRight size={16} />
+              <span>Create account</span>
+              <ArrowRight size={15} />
+            </Link>
+            <Link href={`/login?${qs.toString()}`} className={styles.secondaryBtn}>
+              <span>Sign in</span>
             </Link>
           </div>
         </div>
@@ -293,358 +342,391 @@ function OnboardingContent() {
     );
   }
 
+  const showSummaryColumn = !leadSubmitted && !orderIdParam && selectionMode === "direct";
+
   return (
     <section className={styles.pageSection}>
       <div className={styles.flowShell}>
-        <div className={styles.stepperRow} aria-label="Onboarding steps">
-          <div className={`${styles.stepItem} ${styles.stepItemDone}`}>
-            <span className={styles.stepNum}>1</span>
-            <span className={styles.stepText}>Account</span>
-          </div>
-          <span className={styles.stepConnector} />
-          <div
-            className={`${styles.stepItem} ${
-              readyTenantId ? styles.stepItemDone : styles.stepItemActive
-            }`}
-          >
-            <span className={styles.stepNum}>2</span>
-            <span className={styles.stepText}>Plan &amp; Pay</span>
-          </div>
-          <span className={styles.stepConnector} />
-          <div className={`${styles.stepItem} ${readyTenantId ? styles.stepItemActive : ""}`}>
-            <span className={styles.stepNum}>3</span>
-            <span className={styles.stepText}>Connect WhatsApp</span>
-          </div>
-        </div>
+        <OnboardingStepper currentStep={readyTenantId ? 3 : 2} />
 
         {existingWorkspaces.length > 0 && !orderIdParam && (
           <div className={styles.alertInfo}>
             <div className={styles.cardHeader}>
               <div>
-                <strong>You already have {existingWorkspaces.length} active workspace(s).</strong>
+                <strong>{existingWorkspaces.length} active workspace(s)</strong>
                 <div className={styles.rowMeta}>
-                  Want to link a WhatsApp number right away instead of creating a new workspace?
+                  Skip ahead to connect a WhatsApp number to an existing workspace.
                 </div>
               </div>
               <Link href="/connect-whatsapp" className={styles.smallPrimaryBtn}>
-                <MessageSquare size={14} />
-                <span>Go to Embedded Signup</span>
+                <MessageSquare size={13} />
+                <span>Connect WhatsApp</span>
               </Link>
             </div>
           </div>
         )}
 
-        <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <div>
-              <h1 className={styles.pageTitle}>
-                {readyTenantId
-                  ? "Workspace provisioned."
-                  : orderIdParam
-                  ? "Confirming your payment."
-                  : "Choose your product & plan."}
-              </h1>
-              <p className={styles.pageSubtitle}>
-                {readyTenantId
-                  ? "Next step: link your official WhatsApp Business number via Meta Embedded Signup."
-                  : orderIdParam
-                  ? "Your workspace activates automatically as soon as payment verification finishes."
-                  : "Select your vertical system directly or answer 4 quick questions for a recommendation."}
-              </p>
-            </div>
-            <Link href="/signup" className={styles.outlineBtn}>
-              <ArrowLeft size={14} />
-              <span>Account</span>
-            </Link>
-          </div>
-
-          {errorMsg && (
-            <div role="alert" className={styles.alertError}>
-              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {leadSubmitted ? (
-            <div className={styles.listStack}>
-              <div className={styles.alertSuccess}>
-                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
-                <div>
-                  <strong>Request saved to our engineering &amp; onboarding desk.</strong>
-                  <div>
-                    We received your setup request for <strong>{workspaceName}</strong> (
-                    {activeCatalog.displayName} &middot; {selectedPlan.label}). Our team will reach out
-                    to activate your workspace shortly.
-                  </div>
-                </div>
+        <div className={showSummaryColumn ? styles.studioSplit : ""}>
+          <div className={styles.card}>
+            <div className={styles.cardHeader}>
+              <div className={styles.headerBlock}>
+                <span className={styles.stepLabel}>
+                  {readyTenantId
+                    ? "Provisioned"
+                    : orderIdParam
+                    ? "Verifying"
+                    : "Step 2 of 3"}
+                </span>
+                <h1 className={styles.pageTitle}>
+                  {readyTenantId ? (
+                    <>
+                      Workspace <em className={styles.titleItalic}>ready.</em>
+                    </>
+                  ) : orderIdParam ? (
+                    <>
+                      Confirming <em className={styles.titleItalic}>payment.</em>
+                    </>
+                  ) : (
+                    <>
+                      Choose your <em className={styles.titleItalic}>plan.</em>
+                    </>
+                  )}
+                </h1>
               </div>
-              <Link href="/contact" className={styles.secondaryBtn}>
-                <span>Message Us Directly on WhatsApp</span>
-                <ArrowRight size={15} />
+              <Link href="/signup" className={styles.outlineBtn}>
+                <ArrowLeft size={13} />
+                <span>Back</span>
               </Link>
             </div>
-          ) : orderIdParam ? (
-            readyTenantId ? (
+
+            {errorMsg && (
+              <div role="alert" className={styles.alertError}>
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {leadSubmitted ? (
               <div className={styles.listStack}>
                 <div className={styles.alertSuccess}>
-                  <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
+                  <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
                   <div>
-                    <strong>{orderStatus?.workspace?.name || "Your workspace"} is active.</strong>
-                    <div>
-                      Proceed to connect your WhatsApp Business number via Meta Embedded Signup, or
-                      open your workspace dashboard.
-                    </div>
+                    <strong>Request received.</strong> We saved your setup for{" "}
+                    <strong>{workspaceName}</strong> ({activeCatalog.displayName} &middot;{" "}
+                    {selectedPlan.label}).
                   </div>
                 </div>
-                <Link
-                  href={`/connect-whatsapp?tenantId=${encodeURIComponent(readyTenantId)}`}
-                  className={styles.primarySubmit}
-                >
-                  <MessageSquare size={16} />
-                  <span>Proceed to Embedded Signup</span>
-                  <ArrowRight size={16} />
+                <Link href="/contact" className={styles.secondaryBtn}>
+                  <span>Message us on WhatsApp</span>
+                  <ArrowRight size={14} />
                 </Link>
-                {readyWorkspaceUrl && (
-                  <a href={readyWorkspaceUrl} className={styles.secondaryBtn}>
-                    <span>Skip for now — Open My Dashboard</span>
+              </div>
+            ) : orderIdParam ? (
+              readyTenantId ? (
+                <div className={styles.listStack}>
+                  <div className={styles.alertSuccess}>
+                    <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                    <span>
+                      <strong>{orderStatus?.workspace?.name || "Your workspace"}</strong> is active.
+                    </span>
+                  </div>
+                  <Link
+                    href={`/connect-whatsapp?tenantId=${encodeURIComponent(readyTenantId)}`}
+                    className={styles.primarySubmit}
+                  >
+                    <span>Connect WhatsApp</span>
                     <ArrowRight size={15} />
-                  </a>
-                )}
-              </div>
-            ) : (
-              <div className={styles.loadingCenter}>
-                <Loader2 size={18} className={styles.spin} />
-                <span>
-                  Verifying order <strong>{orderIdParam}</strong> (
-                  {orderStatus?.status || "pending"})...
-                </span>
-              </div>
-            )
-          ) : (
-            <>
-              <div className={styles.modeTabs} role="tablist" aria-label="Selection method">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectionMode === "direct"}
-                  onClick={() => setSelectionMode("direct")}
-                  className={`${styles.modeTab} ${
-                    selectionMode === "direct" ? styles.modeTabActive : ""
-                  }`}
-                >
-                  Choose Directly
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectionMode === "quiz"}
-                  onClick={() => setSelectionMode("quiz")}
-                  className={`${styles.modeTab} ${
-                    selectionMode === "quiz" ? styles.modeTabActive : ""
-                  }`}
-                >
-                  <Sparkles
-                    size={14}
-                    style={{ display: "inline", verticalAlign: "text-bottom", marginRight: "5px" }}
-                  />
-                  Not sure? Take 4-Question Quiz
-                </button>
-              </div>
-
-              {selectionMode === "quiz" ? (
-                <PlanRecommenderQuiz
-                  initialVertical={vertical}
-                  embeddedMode
-                  onSelectRecommendation={(recVertical, recPlanId) => {
-                    setVertical(recVertical);
-                    setPlanTier(recPlanId);
-                    setSelectionMode("direct");
-                    setLeadSubmitted(false);
-                    setErrorMsg(null);
-                  }}
-                />
-              ) : (
-                <form onSubmit={handleCheckout} className={styles.form}>
-                  <div className={styles.fieldGroup}>
-                    <label htmlFor="ws-name" className={styles.label}>
-                      Business / Brand Name
-                    </label>
-                    <div className="relative" style={{ position: "relative" }}>
-                      <Building2 size={16} className={styles.inputIcon} />
-                      <input
-                        id="ws-name"
-                        type="text"
-                        required
-                        minLength={2}
-                        maxLength={100}
-                        placeholder="e.g. Aura Luxury Salon"
-                        value={workspaceName}
-                        onChange={(e) => setWorkspaceName(e.target.value)}
-                        className={styles.input}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.fieldGroup}>
-                    <span className={styles.label}>Select Product Vertical</span>
-                    <div className={styles.verticalGrid}>
-                      {catalogs.map((v) => {
-                        const selected = activeCatalog.vertical === v.vertical;
-                        return (
-                          <button
-                            key={v.vertical}
-                            type="button"
-                            onClick={() => {
-                              setVertical(v.vertical);
-                              const defaultPlan =
-                                v.plans.find((p) => p.popular)?.id || v.plans[0]?.id || "pro";
-                              setPlanTier(defaultPlan);
-                              setLeadSubmitted(false);
-                              setErrorMsg(null);
-                            }}
-                            className={`${styles.choiceCard} ${
-                              selected ? styles.choiceCardSelected : ""
-                            }`}
-                          >
-                            <div className={styles.choiceTopRow}>
-                              <span className={styles.choiceTitle}>{v.displayName}</span>
-                              <span className={styles.choiceTag}>
-                                {v.launchStatus === "live" ? "Live" : "Talk to Sales"}
-                              </span>
-                            </div>
-                            <span className={styles.choiceDesc}>{v.headline}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {!isComingSoon ? (
-                    <div className={styles.fieldGroup}>
-                      <span className={styles.label}>Select {activeCatalog.shortName} Plan</span>
-                      <div className={styles.planGrid}>
-                        {activeCatalog.plans.map((p) => {
-                          const selected = selectedPlan.id === p.id;
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => setPlanTier(p.id)}
-                              className={`${styles.planCard} ${
-                                selected ? styles.planCardSelected : ""
-                              }`}
-                            >
-                              <div className={styles.choiceTopRow}>
-                                <span className={styles.choiceTitle}>{p.label}</span>
-                                {p.popular && <span className={styles.choiceTag}>Popular</span>}
-                              </div>
-                              <div className={styles.planPrice}>
-                                {p.priceInr !== null ? (
-                                  <>
-                                    ₹{Number(p.priceInr).toLocaleString("en-IN")}
-                                    <span className={styles.planPeriod}>/{p.billingUnit}</span>
-                                  </>
-                                ) : (
-                                  <span>Talk to Sales</span>
-                                )}
-                              </div>
-                              <span className={styles.planSpecs}>{p.tagline}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={styles.alertInfo}>
-                      <strong>{activeCatalog.displayName} — Private Onboarding</strong>
-                      <span>
-                        Leave your phone number below and click Talk to Sales so our team can scope
-                        and configure your setup directly.
-                      </span>
-                      <input
-                        type="tel"
-                        placeholder="WhatsApp / phone number (optional)"
-                        value={contactPhone}
-                        onChange={(e) => setContactPhone(e.target.value)}
-                        className={`${styles.input} ${styles.inputNoIcon}`}
-                      />
-                    </div>
+                  </Link>
+                  {readyWorkspaceUrl && (
+                    <a href={readyWorkspaceUrl} className={styles.secondaryBtn}>
+                      <span>Skip for now: Open dashboard</span>
+                    </a>
                   )}
+                </div>
+              ) : (
+                <div className={styles.loadingCenter}>
+                  <Loader2 size={16} className={styles.spin} />
+                  <span>
+                    Verifying order <strong>{orderIdParam}</strong> (
+                    {orderStatus?.status || "pending"})...
+                  </span>
+                </div>
+              )
+            ) : (
+              <>
+                <div className={styles.modeTabs} role="tablist" aria-label="Selection method">
+                  {(["direct", "quiz"] as const).map((mode) => {
+                    const active = selectionMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setSelectionMode(mode)}
+                        className={`${styles.modeTab} ${active ? styles.modeTabActive : ""}`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="onboardingModeIndicator"
+                            transition={{ type: "spring", duration: 0.28, bounce: 0 }}
+                            className={styles.modeTabIndicator}
+                          />
+                        )}
+                        <span>{mode === "direct" ? "Choose directly" : "Help me choose"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                  {!isSalesOnly && !cashfreeConfigured ? (
-                    <div className={styles.listStack}>
-                      <div className={styles.alertInfo}>
-                        <strong>Priority Activation Mode</strong>
-                        <span>
-                          Online card/UPI checkout is finalizing setup. Request Priority Activation
-                          to reserve your <strong>{selectedPlan.label}</strong> workspace right now.
-                        </span>
+                <AnimatePresence mode="wait" initial={false}>
+                  {selectionMode === "quiz" ? (
+                    <motion.div
+                      key="quiz"
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                    >
+                      <PlanRecommenderQuiz
+                        initialVertical={vertical}
+                        embeddedMode
+                        onSelectRecommendation={(recVertical, recPlanId) => {
+                          setVertical(recVertical);
+                          setPlanTier(recPlanId);
+                          setSelectionMode("direct");
+                          setLeadSubmitted(false);
+                          setErrorMsg(null);
+                        }}
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.form
+                      key="direct"
+                      id="onboarding-checkout-form"
+                      onSubmit={handleCheckout}
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                      className={styles.form}
+                    >
+                      <div className={styles.fieldGroup}>
+                        <label htmlFor="ws-name" className={styles.label}>
+                          Business name
+                        </label>
                         <input
-                          type="tel"
-                          placeholder="WhatsApp phone for activation link (optional)"
-                          value={contactPhone}
-                          onChange={(e) => setContactPhone(e.target.value)}
-                          className={`${styles.input} ${styles.inputNoIcon}`}
+                          id="ws-name"
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={100}
+                          placeholder="Aura Luxury Salon"
+                          value={workspaceName}
+                          onChange={(e) => setWorkspaceName(e.target.value)}
+                          className={styles.input}
                         />
                       </div>
-                      <button
-                        type="button"
-                        disabled={isSubmitting || workspaceName.trim().length < 2}
-                        onClick={() => void handleSaveActivationOrSalesLead("billing_fallback")}
-                        className={styles.primarySubmit}
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <Loader2 size={16} className={styles.spin} />
-                            <span>Saving Request...</span>
-                          </>
-                        ) : (
-                          <>
-                            <MessageSquare size={16} />
-                            <span>Request Priority Activation</span>
-                            <ArrowRight size={16} />
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="submit"
-                      disabled={isSubmitting || workspaceName.trim().length < 2}
-                      className={styles.primarySubmit}
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Loader2 size={16} className={styles.spin} />
-                          <span>{isSalesOnly ? "Submitting Request..." : "Opening Cashfree..."}</span>
-                        </>
-                      ) : isSalesOnly ? (
-                        <>
-                          <MessageSquare size={16} />
-                          <span>Talk to Sales</span>
-                          <ArrowRight size={16} />
-                        </>
-                      ) : (
-                        <>
-                          <CreditCard size={16} />
-                          <span>
-                            Pay ₹{Number(selectedPlan.priceInr).toLocaleString("en-IN")} &amp; Create Workspace
-                          </span>
-                          <ArrowRight size={16} />
-                        </>
-                      )}
-                    </button>
-                  )}
 
-                  <p className={styles.footerNote}>
-                    Need custom deployment onboarding or bespoke workflows?{" "}
-                    <Link href="/contact?plan=custom" className={styles.helperLink}>
-                      Talk to Engineering
-                    </Link>
-                  </p>
-                </form>
+                      <div className={styles.fieldGroup}>
+                        <span className={styles.label}>Industry</span>
+                        <div className={styles.verticalGrid}>
+                          {catalogs.map((v) => {
+                            const selected = activeCatalog.vertical === v.vertical;
+                            const Icon = getVerticalIcon(v.vertical);
+                            return (
+                              <button
+                                key={v.vertical}
+                                type="button"
+                                onClick={() => {
+                                  setVertical(v.vertical);
+                                  const defaultPlan =
+                                    v.plans.find((p) => p.popular)?.id || v.plans[0]?.id || "pro";
+                                  setPlanTier(defaultPlan);
+                                  setLeadSubmitted(false);
+                                  setErrorMsg(null);
+                                }}
+                                className={`${styles.choiceCard} ${
+                                  selected ? styles.choiceCardSelected : ""
+                                }`}
+                              >
+                                <div className={styles.choiceTopRow}>
+                                  <span className={styles.choiceIconTitle}>
+                                    <Icon size={14} className={styles.choiceIcon} />
+                                    <span className={styles.choiceTitle}>{v.shortName}</span>
+                                  </span>
+                                  <span className={styles.choiceTag}>
+                                    {v.launchStatus === "live" ? "Live" : "Sales"}
+                                  </span>
+                                </div>
+                                <span className={styles.choiceDesc}>{sanitizeCopy(v.headline)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {!isComingSoon ? (
+                        <div className={styles.fieldGroup}>
+                          <span className={styles.label}>Plan</span>
+                          <div className={styles.planGrid}>
+                            {activeCatalog.plans.map((p) => {
+                              const selected = selectedPlan.id === p.id;
+                              return (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => setPlanTier(p.id)}
+                                  className={`${styles.planCard} ${
+                                    selected ? styles.planCardSelected : ""
+                                  }`}
+                                >
+                                  <div className={styles.choiceTopRow}>
+                                    <span className={styles.choiceTitle}>{p.label}</span>
+                                    {p.popular && (
+                                      <span className={styles.choiceTag}>Popular</span>
+                                    )}
+                                  </div>
+                                  <div className={styles.planPrice}>
+                                    {p.priceInr !== null ? (
+                                      <>
+                                        ₹{Number(p.priceInr).toLocaleString("en-IN")}
+                                        <span className={styles.planPeriod}>/{p.billingUnit}</span>
+                                      </>
+                                    ) : (
+                                      <span>Custom</span>
+                                    )}
+                                  </div>
+                                  <span className={styles.planSpecs}>{p.tagline}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="sales-phone" className={styles.label}>
+                            Phone for onboarding callback{" "}
+                            <span className={styles.labelMuted}>(optional)</span>
+                          </label>
+                          <input
+                            id="sales-phone"
+                            type="tel"
+                            placeholder="+91 98200 12345"
+                            value={contactPhone}
+                            onChange={(e) => setContactPhone(e.target.value)}
+                            className={styles.input}
+                          />
+                        </div>
+                      )}
+
+                      {!isSalesOnly && !cashfreeConfigured && (
+                        <div className={styles.alertInfo}>
+                          <span>
+                            Online checkout is finalizing setup. Leave your number to request
+                            priority activation for <strong>{selectedPlan.label}</strong>.
+                          </span>
+                          <input
+                            type="tel"
+                            placeholder="WhatsApp number (optional)"
+                            value={contactPhone}
+                            onChange={(e) => setContactPhone(e.target.value)}
+                            className={styles.input}
+                          />
+                        </div>
+                      )}
+                    </motion.form>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+          </div>
+
+          {showSummaryColumn && (
+            <aside className={styles.summaryPanel} aria-label="Order summary">
+              <div>
+                <div className={styles.summaryKicker}>{activeCatalog.displayName}</div>
+                <div className={styles.summaryWorkspaceName}>
+                  {workspaceName.trim() || "New Workspace"}
+                </div>
+              </div>
+
+              <div className={styles.summaryPlanRow}>
+                <span className={styles.summaryPlanLabel}>{selectedPlan.label}</span>
+                <span className={styles.summaryPlanPrice}>
+                  {!isSalesOnly && selectedPlan.priceInr !== null ? (
+                    <>
+                      ₹{Number(selectedPlan.priceInr).toLocaleString("en-IN")}
+                      <span className={styles.summaryUnit}>/{selectedPlan.billingUnit}</span>
+                    </>
+                  ) : (
+                    <span className={styles.summaryUnit}>Talk to sales</span>
+                  )}
+                </span>
+              </div>
+
+              {selectedPlan.highlights?.length > 0 && (
+                <ul className={styles.summaryHighlights}>
+                  {selectedPlan.highlights.slice(0, 4).map((item, i) => (
+                    <li key={i}>
+                      <Check size={13} strokeWidth={2.5} className={styles.summaryCheck} />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </>
+
+              {!isSalesOnly && !cashfreeConfigured ? (
+                <button
+                  type="button"
+                  disabled={isSubmitting || workspaceName.trim().length < 2}
+                  onClick={() => void handleSaveActivationOrSalesLead("billing_fallback")}
+                  className={styles.primarySubmit}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 size={15} className={styles.spin} />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Request activation</span>
+                      <ArrowRight size={15} />
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  form="onboarding-checkout-form"
+                  disabled={isSubmitting || workspaceName.trim().length < 2}
+                  className={styles.primarySubmit}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 size={15} className={styles.spin} />
+                      <span>{isSalesOnly ? "Submitting..." : "Opening checkout..."}</span>
+                    </>
+                  ) : isSalesOnly ? (
+                    <>
+                      <span>Talk to sales</span>
+                      <ArrowRight size={15} />
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard size={15} />
+                      <span>
+                        Pay ₹{Number(selectedPlan.priceInr).toLocaleString("en-IN")}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              <p className={styles.summaryFootnote}>
+                0% Meta message markup. Cancel renewal anytime.
+              </p>
+            </aside>
           )}
         </div>
       </div>
@@ -657,11 +739,11 @@ export default function OnboardingPage() {
     <Suspense
       fallback={
         <section className={styles.pageSection}>
-          <div className={styles.flowShell}>
+          <div className={`${styles.flowShell} ${styles.narrowShell}`}>
             <div className={styles.card}>
               <div className={styles.loadingCenter}>
-                <Loader2 size={18} className={styles.spin} />
-                <span>Loading workspace onboarding...</span>
+                <Loader2 size={16} className={styles.spin} />
+                <span>Loading...</span>
               </div>
             </div>
           </div>

@@ -1,30 +1,29 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   Copy,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
-  Lock,
   LogOut,
-  Mail,
   MessageSquare,
   Plus,
   ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  User,
 } from "lucide-react";
 import styles from "./AuthFlow.module.css";
+import OnboardingShowcase from "./OnboardingShowcase";
 import {
   CoreApiError,
+  CoreAuthResponse,
+  CoreOtpChallengeResponse,
   CorePendingInvite,
   CoreUserSummary,
   CoreWorkspaceSummary,
@@ -32,10 +31,13 @@ import {
   getWorkspaces,
   loginUser,
   logoutUser,
-  registerUser,
+  requestLoginOtp,
+  requestSignupOtp,
+  resendAuthOtp,
   resolveVerticalDestinationUrl,
   switchWorkspace,
   tryRefreshSession,
+  verifyAuthOtp,
 } from "@/lib/tharoCoreClient";
 
 const VERTICAL_LABELS: Record<string, string> = {
@@ -50,42 +52,145 @@ const VERTICAL_LABELS: Record<string, string> = {
   general: "Business Workspace",
 };
 
-const QUICK_VERTICAL_CHIPS = [
-  { id: "salon", label: "Salon & Spa" },
-  { id: "wedding", label: "Wedding & Events" },
-  { id: "dental", label: "Dental Clinics" },
-  { id: "broker_os", label: "Real Estate" },
-] as const;
-
-const PLAN_LABELS: Record<string, string> = {
-  basic: "Basic · ₹2,499/mo",
-  pro: "Pro · ₹4,999/mo",
-  standard_pro: "Pro · ₹4,999/mo",
-  ultra: "Ultra · ₹9,999/mo",
-  enterprise: "Ultra · ₹9,999/mo",
-  custom: "Custom Scale · Sales",
-};
-
 function sanitizeNextPath(raw: string | null): string | null {
   if (!raw) return null;
   return /^\/(?![/\\])/.test(raw) ? raw : null;
 }
 
+function getPasswordStrength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string } {
+  if (!pw) return { score: 0, label: "" };
+  let points = 0;
+  if (pw.length >= 8) points += 1;
+  if (pw.length >= 12) points += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) points += 1;
+  if (/[0-9]/.test(pw) || /[^A-Za-z0-9]/.test(pw)) points += 1;
+  if (points <= 2) return { score: points as 1 | 2, label: points <= 1 ? "Weak" : "Fair" };
+  if (points === 3) return { score: 3, label: "Good" };
+  return { score: 4, label: "Strong" };
+}
+
+function OtpCodeInputs({
+  digits,
+  onChange,
+  disabled,
+  onComplete,
+}: {
+  digits: string[];
+  onChange: (next: string[]) => void;
+  disabled?: boolean;
+  onComplete: (code: string) => void;
+}) {
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    inputRefs.current[0]?.focus();
+  }, []);
+
+  const handleSetDigit = (index: number, raw: string) => {
+    const clean = raw.replace(/\D/g, "");
+    if (!clean) {
+      const next = [...digits];
+      next[index] = "";
+      onChange(next);
+      return;
+    }
+
+    // Handle multi-digit paste cleanly
+    if (clean.length > 1) {
+      const next = [...digits];
+      for (let i = 0; i < 6; i += 1) {
+        if (index + i < 6 && i < clean.length) {
+          next[index + i] = clean[i];
+        }
+      }
+      onChange(next);
+      const focusIdx = Math.min(5, index + clean.length);
+      inputRefs.current[focusIdx]?.focus();
+      const joined = next.join("");
+      if (joined.length === 6) {
+        onComplete(joined);
+      }
+      return;
+    }
+
+    const next = [...digits];
+    next[index] = clean;
+    onChange(next);
+    if (index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+    const joined = next.join("");
+    if (joined.length === 6) {
+      onComplete(joined);
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !digits[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === "ArrowRight" && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  return (
+    <div className={styles.otpGrid} role="group" aria-label="6-digit WhatsApp verification code">
+      {digits.map((digit, idx) => (
+        <input
+          key={idx}
+          ref={(el) => {
+            inputRefs.current[idx] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={idx === 0 ? "one-time-code" : "off"}
+          maxLength={6}
+          disabled={disabled}
+          value={digit}
+          onChange={(e) => handleSetDigit(idx, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(idx, e)}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (pasted && /\d/.test(pasted)) {
+              e.preventDefault();
+              handleSetDigit(idx, pasted);
+            }
+          }}
+          aria-label={`Digit ${idx + 1}`}
+          className={styles.otpBox}
+        />
+      ))}
+    </div>
+  );
+}
+
 function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const prefersReducedMotion = useReducedMotion();
 
   const planParam = searchParams.get("plan") || "";
   const verticalParam = searchParams.get("vertical") || searchParams.get("sector") || "";
   const nextParam = sanitizeNextPath(searchParams.get("next"));
 
-  const [selectedVertical, setSelectedVertical] = useState<string>(verticalParam || "salon");
+  const isSignup = initialMode === "signup";
+  const [loginMethod, setLoginMethod] = useState<"password" | "whatsapp_otp">("password");
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [requiresTotp, setRequiresTotp] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+
+  // WhatsApp OTP challenge state
+  const [otpChallenge, setOtpChallenge] = useState<CoreOtpChallengeResponse | null>(null);
+  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
 
   const [checkingSession, setCheckingSession] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -98,16 +203,21 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
   const [activeWorkspaces, setActiveWorkspaces] = useState<CoreWorkspaceSummary[]>([]);
   const [pendingInvites, setPendingInvites] = useState<CorePendingInvite[]>([]);
 
-  const isSignup = initialMode === "signup";
+  const passwordStrength = getPasswordStrength(password);
 
-  const buildOnboardingHref = (verticalOverride?: string) => {
+  const buildOnboardingHref = useCallback(() => {
     const qs = new URLSearchParams();
-    const v = verticalOverride ?? (verticalParam || selectedVertical);
-    if (v) qs.set("vertical", v);
+    if (verticalParam) qs.set("vertical", verticalParam);
     if (planParam) qs.set("plan", planParam);
     const query = qs.toString();
     return query ? `/onboarding?${query}` : "/onboarding";
-  };
+  }, [verticalParam, planParam]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((prev) => Math.max(0, prev - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
 
   useEffect(() => {
     let active = true;
@@ -121,7 +231,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
         setActiveWorkspaces(ws.activeWorkspaces || []);
         setPendingInvites(ws.pendingInvites || []);
       } catch {
-        // User has no active session
+        // No active session
       } finally {
         if (active) setCheckingSession(false);
       }
@@ -131,39 +241,8 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     };
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    if (isSignup && name.trim().length < 2) {
-      setErrorMsg("Please enter your full name (minimum 2 characters).");
-      return;
-    }
-    if (password.length < 8) {
-      setErrorMsg("Password must be at least 8 characters long.");
-      return;
-    }
-    const cleanTotp = totpCode.replace(/\D/g, "").slice(0, 6);
-    if (!isSignup && requiresTotp && cleanTotp.length !== 6) {
-      setErrorMsg("Enter the 6-digit code from your authenticator app.");
-      return;
-    }
-
-    setErrorMsg(null);
-    setSubmitting(true);
-
-    try {
-      const authRes = isSignup
-        ? await registerUser({
-            name: name.trim(),
-            email: email.trim(),
-            password,
-          })
-        : await loginUser({
-            email: email.trim(),
-            password,
-            ...(requiresTotp && cleanTotp ? { totpCode: cleanTotp } : {}),
-          });
-
+  const finishAuthenticatedSession = useCallback(
+    (authRes: CoreAuthResponse) => {
       const workspaces = authRes.activeWorkspaces || [];
       const invites = authRes.pendingInvites || [];
 
@@ -180,16 +259,160 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
       setSignedInUser(authRes.user);
       setActiveWorkspaces(workspaces);
       setPendingInvites(invites);
+    },
+    [nextParam, router, buildOnboardingHref]
+  );
+
+  const handleVerifyOtpCode = useCallback(
+    async (explicitCode?: string) => {
+      if (!otpChallenge || submitting) return;
+      const cleanCode = (explicitCode ?? otpDigits.join("")).replace(/\D/g, "");
+      if (cleanCode.length !== 6) {
+        setErrorMsg("Enter all 6 digits from your WhatsApp message.");
+        return;
+      }
+      const cleanTotp = totpCode.replace(/\D/g, "").slice(0, 6);
+      if (requiresTotp && cleanTotp.length !== 6) {
+        setErrorMsg("Enter your 6-digit authenticator code.");
+        return;
+      }
+
+      setErrorMsg(null);
+      setSubmitting(true);
+      try {
+        const authRes = await verifyAuthOtp({
+          challengeId: otpChallenge.challengeId,
+          code: cleanCode,
+          ...(requiresTotp && cleanTotp ? { totpCode: cleanTotp } : {}),
+        });
+        setOtpChallenge(null);
+        setOtpDigits(["", "", "", "", "", ""]);
+        finishAuthenticatedSession(authRes);
+      } catch (err: unknown) {
+        if (err instanceof CoreApiError && (err.requires2FA || err.code === "TOTP_REQUIRED")) {
+          setRequiresTotp(true);
+          setTotpCode("");
+          setErrorMsg(null);
+        } else {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Could not verify that code. Please try again."
+          );
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [otpChallenge, otpDigits, submitting, requiresTotp, totpCode, finishAuthenticatedSession]
+  );
+
+  const handleResendOtp = async () => {
+    if (!otpChallenge || resending || resendCooldown > 0) return;
+    setErrorMsg(null);
+    setResending(true);
+    try {
+      const next = await resendAuthOtp({ challengeId: otpChallenge.challengeId });
+      setOtpChallenge(next);
+      setOtpDigits(["", "", "", "", "", ""]);
+      setResendCooldown(next.retryAfterSeconds || 60);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not resend code right now.");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleSubmitSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (name.trim().length < 2) {
+      setErrorMsg("Please enter your full name (minimum 2 characters).");
+      return;
+    }
+    if (phone.replace(/\D/g, "").length < 10) {
+      setErrorMsg("Enter a valid WhatsApp phone number.");
+      return;
+    }
+    if (password.length < 8) {
+      setErrorMsg("Password must be at least 8 characters long.");
+      return;
+    }
+
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      const challenge = await requestSignupOtp({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+      });
+      setOtpChallenge(challenge);
+      setOtpDigits(["", "", "", "", "", ""]);
+      setResendCooldown(challenge.retryAfterSeconds || 60);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Unable to send WhatsApp verification code right now."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    if (loginMethod === "whatsapp_otp") {
+      if (phone.replace(/\D/g, "").length < 10) {
+        setErrorMsg("Enter a valid WhatsApp phone number.");
+        return;
+      }
+      setErrorMsg(null);
+      setSubmitting(true);
+      try {
+        const challenge = await requestLoginOtp({ phone: phone.trim() });
+        setOtpChallenge(challenge);
+        setOtpDigits(["", "", "", "", "", ""]);
+        setResendCooldown(challenge.retryAfterSeconds || 60);
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Unable to send WhatsApp login code right now."
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (password.length < 8) {
+      setErrorMsg("Password must be at least 8 characters long.");
+      return;
+    }
+    const cleanTotp = totpCode.replace(/\D/g, "").slice(0, 6);
+    if (requiresTotp && cleanTotp.length !== 6) {
+      setErrorMsg("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
+
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      const authRes = await loginUser({
+        email: email.trim(),
+        password,
+        ...(requiresTotp && cleanTotp ? { totpCode: cleanTotp } : {}),
+      });
+      finishAuthenticatedSession(authRes);
     } catch (err: unknown) {
       if (err instanceof CoreApiError && (err.requires2FA || err.code === "TOTP_REQUIRED")) {
         setRequiresTotp(true);
         setTotpCode("");
         setErrorMsg(null);
-      } else if (err instanceof CoreApiError && err.code === "EMAIL_ALREADY_REGISTERED") {
-        setErrorMsg("An account with this email already exists. Click Sign In below to log in.");
       } else {
         setErrorMsg(
-          err instanceof Error ? err.message : "Unable to authenticate right now. Please try again."
+          err instanceof Error ? err.message : "Unable to sign in right now. Please try again."
         );
       }
     } finally {
@@ -235,6 +458,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     setPendingInvites([]);
     setRequiresTotp(false);
     setTotpCode("");
+    setOtpChallenge(null);
   };
 
   const handleCopyEmail = async () => {
@@ -248,14 +472,22 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     }
   };
 
+  const resetOtpStep = () => {
+    setOtpChallenge(null);
+    setOtpDigits(["", "", "", "", "", ""]);
+    setRequiresTotp(false);
+    setTotpCode("");
+    setErrorMsg(null);
+  };
+
   if (checkingSession) {
     return (
       <section className={styles.pageSection}>
         <div className={`${styles.flowShell} ${styles.narrowShell}`}>
           <div className={styles.card}>
             <div className={styles.loadingCenter}>
-              <Loader2 size={18} className={styles.spin} />
-              <span>Checking your Tharo session...</span>
+              <Loader2 size={16} className={styles.spin} />
+              <span>Checking your session...</span>
             </div>
           </div>
         </div>
@@ -263,63 +495,72 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
-  // Signed-in workspace switchboard
+  // Signed-in workspace switcher
   if (signedInUser) {
     return (
       <section className={styles.pageSection}>
-        <div className={styles.flowShell}>
-          <div className={styles.card}>
+        <div className={styles.editorialGrid}>
+          <aside className={styles.mediaPanel}>
+            <Image
+              src="/images/auth-courtyard.jpg"
+              alt="Sunlit sandstone courtyard hallway"
+              fill
+              sizes="(max-width: 900px) 100vw, 440px"
+              className={styles.mediaImg}
+            />
+            <div className={styles.mediaScrim} aria-hidden="true" />
+            <div className={styles.mediaOverlay}>
+              <p className={styles.mediaCaption}>Your workspaces, all under one login.</p>
+            </div>
+          </aside>
+
+          <div className={styles.formPanel}>
             <div className={styles.cardHeader}>
-              <div>
-                <div className={styles.eyebrowLabel}>Signed In Account</div>
+              <div className={styles.headerBlock}>
+                <span className={styles.stepLabel}>{signedInUser.email}</span>
                 <h1 className={styles.pageTitle}>
-                  Welcome back, {signedInUser.name.split(" ")[0]}.
+                  Welcome back,{" "}
+                  <em className={styles.titleItalic}>{signedInUser.name.split(" ")[0]}.</em>
                 </h1>
-                <p className={styles.pageSubtitle}>
-                  Signed in as <strong>{signedInUser.email}</strong>. Select a workspace to connect
-                  WhatsApp or launch your dashboard.
-                </p>
               </div>
               <button type="button" onClick={handleSignOut} className={styles.outlineBtn}>
-                <LogOut size={14} />
+                <LogOut size={13} />
                 <span>Sign out</span>
               </button>
             </div>
 
             {errorMsg && (
               <div role="alert" className={styles.alertError}>
-                <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {pendingInvites.length > 0 && (
               <div className={styles.listStack}>
-                <span className={styles.label}>Pending Team Invitations</span>
+                <span className={styles.label}>Pending invitations</span>
                 {pendingInvites.map((inv) => (
                   <div key={inv.id} className={styles.listRowCard}>
                     <div>
                       <div className={styles.rowTitle}>{inv.workspaceName}</div>
                       <div className={styles.rowMeta}>
-                        {VERTICAL_LABELS[inv.vertical] || "Workspace"} &middot; Role:{" "}
+                        {VERTICAL_LABELS[inv.vertical] || "Workspace"} &middot;{" "}
                         {inv.role.replace(/_/g, " ")}
                       </div>
                     </div>
-                    <div className={styles.rowActions}>
-                      <button
-                        type="button"
-                        disabled={acceptingInviteId === inv.id}
-                        onClick={() => void handleAcceptInvite(inv)}
-                        className={styles.smallPrimaryBtn}
-                      >
-                        {acceptingInviteId === inv.id ? (
-                          <Loader2 size={14} className={styles.spin} />
-                        ) : (
-                          <ArrowRight size={14} />
-                        )}
-                        <span>Accept &amp; Connect WhatsApp</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={acceptingInviteId === inv.id}
+                      onClick={() => void handleAcceptInvite(inv)}
+                      className={styles.smallPrimaryBtn}
+                    >
+                      {acceptingInviteId === inv.id ? (
+                        <Loader2 size={13} className={styles.spin} />
+                      ) : (
+                        <ArrowRight size={13} />
+                      )}
+                      <span>Accept</span>
+                    </button>
                   </div>
                 ))}
               </div>
@@ -327,7 +568,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
 
             {activeWorkspaces.length > 0 ? (
               <div className={styles.listStack}>
-                <span className={styles.label}>Your Active Workspaces</span>
+                <span className={styles.label}>Active workspaces</span>
                 {activeWorkspaces.map((ws) => {
                   const busy = openingWorkspaceId === ws.tenantId;
                   return (
@@ -335,7 +576,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                       <div>
                         <div className={styles.rowTitle}>{ws.name}</div>
                         <div className={styles.rowMeta}>
-                          {VERTICAL_LABELS[ws.vertical] || "Workspace"} &middot; Role:{" "}
+                          {VERTICAL_LABELS[ws.vertical] || "Workspace"} &middot;{" "}
                           {ws.role.replace(/_/g, " ")}
                         </div>
                       </div>
@@ -346,8 +587,8 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                           onClick={() => void handleOpenWorkspace(ws, "connect")}
                           className={styles.outlineBtn}
                         >
-                          <MessageSquare size={14} />
-                          <span>Connect WhatsApp</span>
+                          <MessageSquare size={13} />
+                          <span>WhatsApp</span>
                         </button>
                         <button
                           type="button"
@@ -356,11 +597,11 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                           className={styles.smallPrimaryBtn}
                         >
                           {busy ? (
-                            <Loader2 size={14} className={styles.spin} />
+                            <Loader2 size={13} className={styles.spin} />
                           ) : (
-                            <ArrowRight size={14} />
+                            <ArrowRight size={13} />
                           )}
-                          <span>Open App</span>
+                          <span>Open</span>
                         </button>
                       </div>
                     </div>
@@ -369,24 +610,23 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
               </div>
             ) : (
               <div className={styles.alertInfo}>
-                <strong>No workspace activated for this account yet.</strong>
                 <span>
-                  Choose your vertical and plan to launch your workspace, or ask your team owner to
-                  invite <strong>{signedInUser.email}</strong>.
+                  No workspace yet. Choose a plan to start, or ask your owner to invite{" "}
+                  <strong>{signedInUser.email}</strong>.
                 </span>
                 <div>
                   <button type="button" onClick={handleCopyEmail} className={styles.outlineBtn}>
-                    {copiedEmail ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copiedEmail ? "Email copied" : `Copy ${signedInUser.email}`}</span>
+                    {copiedEmail ? <Check size={13} /> : <Copy size={13} />}
+                    <span>{copiedEmail ? "Copied" : "Copy email"}</span>
                   </button>
                 </div>
               </div>
             )}
 
             <Link href={buildOnboardingHref()} className={styles.primarySubmit}>
-              <Plus size={16} />
+              <Plus size={15} />
               <span>
-                {activeWorkspaces.length > 0 ? "Create New Workspace" : "Choose Product & Plan"}
+                {activeWorkspaces.length > 0 ? "Create new workspace" : "Choose product & plan"}
               </span>
             </Link>
           </div>
@@ -395,149 +635,127 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 1. DEDICATED SIGN IN VIEW (/login) — Clean returning-user portal
-  // ═══════════════════════════════════════════════════════════════════════════
-  if (!isSignup) {
+  // Shared 6-digit WhatsApp OTP Verification View (for both /signup and /login)
+  if (otpChallenge) {
     return (
       <section className={styles.pageSection}>
-        <div className={styles.loginShell}>
-          <div className={styles.loginCard}>
-            <div className={styles.loginHeader}>
-              <div className={styles.loginBrandSeal}>
-                <Image
-                  src="/images/tharo-emblem-dark.png"
-                  alt="Tharo Technologies"
-                  width={36}
-                  height={36}
-                  style={{ objectFit: "contain" }}
-                />
+        <div className={styles.editorialGrid}>
+          {isSignup ? (
+            <OnboardingShowcase />
+          ) : (
+            <aside className={styles.mediaPanel}>
+              <Image
+                src="/images/auth-reception.jpg"
+                alt="Minimalist boutique reception desk in walnut and travertine"
+                fill
+                priority
+                sizes="(max-width: 900px) 100vw, 440px"
+                className={styles.mediaImg}
+              />
+              <div className={styles.mediaScrim} aria-hidden="true" />
+              <div className={styles.mediaOverlay}>
+                <p className={styles.mediaCaption}>Pick up right where your team left off.</p>
               </div>
-              <div className={styles.eyebrowLabel}>Workspace Sign In</div>
-              <h1 className={styles.loginTitle}>
-                Welcome <em className={styles.titleItalic}>back.</em>
+            </aside>
+          )}
+
+          <div className={styles.formPanel}>
+            <div className={styles.headerBlock}>
+              <span className={styles.stepLabel}>WhatsApp Verification</span>
+              <h1 className={styles.pageTitle}>
+                Enter your <em className={styles.titleItalic}>code.</em>
               </h1>
-              <p className={styles.loginSubtitle}>
-                Sign in with your Tharo account to open your live workspace or manage your WhatsApp
-                numbers.
+              <p className={styles.pageSubtitle}>
+                We sent a 6-digit code on WhatsApp to{" "}
+                <strong>{otpChallenge.maskedPhone}</strong>.
               </p>
             </div>
 
             {errorMsg && (
               <div role="alert" className={styles.alertError}>
-                <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
                 <span>{errorMsg}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className={styles.form}>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="auth-email" className={styles.label}>
-                  Work Email
-                </label>
-                <div className={styles.inputWrap}>
-                  <Mail size={16} className={styles.inputIcon} />
-                  <input
-                    id="auth-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    readOnly={requiresTotp}
-                    placeholder="name@business.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className={styles.input}
-                  />
-                </div>
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label htmlFor="auth-password" className={styles.label}>
-                  Password
-                </label>
-                <div className={styles.inputWrap}>
-                  <Lock size={16} className={styles.inputIcon} />
-                  <input
-                    id="auth-password"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    autoComplete="current-password"
-                    readOnly={requiresTotp}
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={`${styles.input} ${styles.inputPassword}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className={styles.eyeBtn}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleVerifyOtpCode();
+              }}
+              className={styles.form}
+            >
+              <OtpCodeInputs
+                digits={otpDigits}
+                onChange={setOtpDigits}
+                disabled={submitting}
+                onComplete={(code) => {
+                  if (!requiresTotp) void handleVerifyOtpCode(code);
+                }}
+              />
 
               {requiresTotp && (
                 <div className={styles.fieldGroup}>
-                  <div className={styles.fieldHeaderRow}>
-                    <label htmlFor="auth-totp" className={styles.label}>
-                      Authenticator Code (6 digits)
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRequiresTotp(false);
-                        setTotpCode("");
-                        setErrorMsg(null);
-                      }}
-                      className={styles.helperLink}
-                    >
-                      Change account
-                    </button>
-                  </div>
-                  <div className={styles.inputWrap}>
-                    <KeyRound size={16} className={styles.inputIcon} />
-                    <input
-                      id="auth-totp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      required
-                      placeholder="000000"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className={styles.input}
-                    />
-                  </div>
+                  <label htmlFor="otp-totp" className={styles.label}>
+                    Authenticator code (6 digits)
+                  </label>
+                  <input
+                    id="otp-totp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    placeholder="000000"
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className={styles.input}
+                  />
                 </div>
               )}
 
-              <button type="submit" disabled={submitting} className={styles.primarySubmit}>
+              {otpChallenge.devPreviewCode && (
+                <div className={styles.otpDevHint}>
+                  Dev mode code: <strong>{otpChallenge.devPreviewCode}</strong>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting || otpDigits.join("").length !== 6}
+                className={styles.primarySubmit}
+              >
                 {submitting ? (
                   <>
-                    <Loader2 size={16} className={styles.spin} />
-                    <span>Signing In...</span>
+                    <Loader2 size={15} className={styles.spin} />
+                    <span>Verifying...</span>
                   </>
                 ) : (
                   <>
-                    <span>Sign In to Workspace</span>
-                    <ArrowRight size={16} className={styles.submitArrow} />
+                    <span>Verify &amp; continue</span>
+                    <ArrowRight size={15} />
                   </>
                 )}
               </button>
             </form>
 
-            <div className={styles.switchBar}>
-              <span>New to Tharo Technologies?</span>
-              <Link href="/signup" className={styles.switchActionLink}>
-                <span>Start Now — Create Workspace</span>
-                <ArrowRight size={14} />
-              </Link>
+            <div className={styles.otpMetaRow}>
+              <button type="button" onClick={resetOtpStep} className={styles.textBtn}>
+                <ArrowLeft size={12} style={{ display: "inline", marginRight: "4px" }} />
+                Change details
+              </button>
+              <button
+                type="button"
+                disabled={resendCooldown > 0 || resending}
+                onClick={() => void handleResendOtp()}
+                className={styles.textBtn}
+              >
+                {resending
+                  ? "Sending..."
+                  : resendCooldown > 0
+                  ? `Resend in ${resendCooldown}s`
+                  : "Resend code"}
+              </button>
             </div>
           </div>
         </div>
@@ -545,182 +763,301 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 2. NEW WORKSPACE LAUNCH STUDIO (/signup from "Start Now")
-  // ═══════════════════════════════════════════════════════════════════════════
-  const selectedVerticalLabel =
-    VERTICAL_LABELS[selectedVertical.toLowerCase()] || selectedVertical;
-  const selectedPlanLabel = planParam
-    ? PLAN_LABELS[planParam.toLowerCase()] || planParam
-    : null;
+  // Dedicated Sign In (/login)
+  if (!isSignup) {
+    return (
+      <section className={styles.pageSection}>
+        <div className={styles.editorialGrid}>
+          <aside className={styles.mediaPanel}>
+            <Image
+              src="/images/auth-reception.jpg"
+              alt="Minimalist boutique reception desk in walnut and travertine"
+              fill
+              priority
+              sizes="(max-width: 900px) 100vw, 440px"
+              className={styles.mediaImg}
+            />
+            <div className={styles.mediaScrim} aria-hidden="true" />
+            <div className={styles.mediaOverlay}>
+              <p className={styles.mediaCaption}>Pick up right where your team left off.</p>
+            </div>
+          </aside>
 
+          <div className={styles.formPanel}>
+            <div className={styles.headerBlock}>
+              <span className={styles.stepLabel}>Tharo Workspace</span>
+              <h1 className={styles.pageTitle}>
+                Welcome <em className={styles.titleItalic}>back.</em>
+              </h1>
+              <p className={styles.pageSubtitle}>Sign in to open your workspace.</p>
+            </div>
+
+            <div className={styles.modeTabs} role="tablist" aria-label="Sign in method">
+              {(["password", "whatsapp_otp"] as const).map((method) => {
+                const active = loginMethod === method;
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setLoginMethod(method);
+                      setErrorMsg(null);
+                      setRequiresTotp(false);
+                    }}
+                    className={`${styles.modeTab} ${active ? styles.modeTabActive : ""}`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="loginMethodIndicator"
+                        transition={{ type: "spring", duration: 0.28, bounce: 0 }}
+                        className={styles.modeTabIndicator}
+                      />
+                    )}
+                    <span>{method === "password" ? "Email & password" : "WhatsApp OTP"}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {errorMsg && (
+              <div role="alert" className={styles.alertError}>
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitLogin} className={styles.form}>
+              <AnimatePresence mode="wait" initial={false}>
+                {loginMethod === "whatsapp_otp" ? (
+                  <motion.div
+                    key="otp-login"
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                    className={styles.fieldGroup}
+                  >
+                    <label htmlFor="auth-phone" className={styles.label}>
+                      WhatsApp number
+                    </label>
+                    <input
+                      id="auth-phone"
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      placeholder="+91 98200 12345"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className={styles.input}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="pw-login"
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                    style={{ display: "flex", flexDirection: "column", gap: "1.05rem" }}
+                  >
+                    <div className={styles.fieldGroup}>
+                      <label htmlFor="auth-email" className={styles.label}>
+                        Work email
+                      </label>
+                      <input
+                        id="auth-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        readOnly={requiresTotp}
+                        placeholder="name@business.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={styles.input}
+                      />
+                    </div>
+
+                    <div className={styles.fieldGroup}>
+                      <label htmlFor="auth-password" className={styles.label}>
+                        Password
+                      </label>
+                      <div className={styles.inputWrap}>
+                        <input
+                          id="auth-password"
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          autoComplete="current-password"
+                          readOnly={requiresTotp}
+                          placeholder="Enter your password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className={`${styles.input} ${styles.inputPassword}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          className={styles.eyeBtn}
+                        >
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {requiresTotp && (
+                      <div className={styles.fieldGroup}>
+                        <div className={styles.fieldHeaderRow}>
+                          <label htmlFor="auth-totp" className={styles.label}>
+                            Authenticator code
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRequiresTotp(false);
+                              setTotpCode("");
+                              setErrorMsg(null);
+                            }}
+                            className={styles.helperLink}
+                          >
+                            Change account
+                          </button>
+                        </div>
+                        <input
+                          id="auth-totp"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          required
+                          placeholder="000000"
+                          value={totpCode}
+                          onChange={(e) =>
+                            setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                          }
+                          className={styles.input}
+                        />
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <button type="submit" disabled={submitting} className={styles.primarySubmit}>
+                {submitting ? (
+                  <>
+                    <Loader2 size={15} className={styles.spin} />
+                    <span>{loginMethod === "whatsapp_otp" ? "Sending code..." : "Signing in..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {loginMethod === "whatsapp_otp" ? "Send WhatsApp code" : "Sign in"}
+                    </span>
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className={styles.authMetaFooter}>
+              <div className={styles.switchRow}>
+                <span>New to Tharo?</span>
+                <Link href="/signup" className={styles.textActionLink}>
+                  <span>Create workspace</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Dedicated Sign Up (/signup) with WhatsApp OTP verification
   return (
     <section className={styles.pageSection}>
       <div className={styles.editorialGrid}>
-        {/* Left: Deep Forest Editorial Atelier Panel */}
-        <aside className={styles.editorialAside}>
-          <div className={styles.asideBackdrop}>
-            <Image
-              src="/images/hero-craft-desk.jpg"
-              alt="Tharo Studio Craft"
-              fill
-              priority
-              sizes="(max-width: 920px) 100vw, 480px"
-              className={styles.asideImage}
-            />
-            <div className={styles.asideScrim} />
-          </div>
+        <OnboardingShowcase />
 
-          <div className={styles.asideInner}>
-            <div className={styles.asideBrand}>
-              <Image
-                src="/images/tharo-emblem-pure-white.png"
-                alt="Tharo Technologies"
-                width={32}
-                height={32}
-                style={{ objectFit: "contain" }}
-              />
-              <span>LAUNCH STUDIO</span>
-            </div>
-
-            <div className={styles.asideCopyBlock}>
-              <h2 className={styles.asideHeadline}>
-                Launch your OS,{" "}
-                <em className={styles.asideHeadlineItalic}>built around WhatsApp.</em>
-              </h2>
-              <p className={styles.asideDesc}>
-                Pick your industry below, create your owner login, and activate your dedicated
-                workspace with 0% Meta message markup.
-              </p>
-
-              <div className={styles.verticalChipGroup}>
-                <span className={styles.selectionKicker}>What are you setting up?</span>
-                <div className={styles.verticalChipRow}>
-                  {QUICK_VERTICAL_CHIPS.map((chip) => {
-                    const active = selectedVertical === chip.id;
-                    return (
-                      <button
-                        key={chip.id}
-                        type="button"
-                        onClick={() => setSelectedVertical(chip.id)}
-                        className={`${styles.verticalChip} ${
-                          active ? styles.verticalChipActive : ""
-                        }`}
-                      >
-                        {chip.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className={styles.selectionValue}>
-                  Selected: {[selectedVerticalLabel, selectedPlanLabel].filter(Boolean).join(" · ")}
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.asideFooter}>
-              <ul className={styles.proofList}>
-                <li>
-                  <ShieldCheck size={15} className={styles.proofIcon} />
-                  <span>4-question Plan Finder available right after account creation</span>
-                </li>
-                <li>
-                  <ShieldCheck size={15} className={styles.proofIcon} />
-                  <span>Keep your existing WhatsApp Business App number (CoEx)</span>
-                </li>
-                <li>
-                  <ShieldCheck size={15} className={styles.proofIcon} />
-                  <span>Single sign-in across tharo.tech &amp; live OS dashboards</span>
-                </li>
-              </ul>
-
-              <div className={styles.asideSteps}>
-                <div className={`${styles.asideStep} ${styles.asideStepActive}`}>
-                  <span className={styles.asideStepNum}>01</span>
-                  <span>Create Login</span>
-                </div>
-                <span className={styles.asideStepLine} />
-                <div className={styles.asideStep}>
-                  <span className={styles.asideStepNum}>02</span>
-                  <span>Plan &amp; Quiz</span>
-                </div>
-                <span className={styles.asideStepLine} />
-                <div className={styles.asideStep}>
-                  <span className={styles.asideStepNum}>03</span>
-                  <span>WhatsApp</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        {/* Right: Create Account Form */}
-        <div className={styles.editorialFormCard}>
-          <div className={styles.formTopHeader}>
-            <div className={styles.eyebrowLabel}>Step 01 · New Workspace Account</div>
+        <div className={styles.formPanel}>
+          <div className={styles.headerBlock}>
+            <span className={styles.stepLabel}>Step 1 of 3</span>
             <h1 className={styles.pageTitle}>
-              Start your <em className={styles.titleItalic}>workspace.</em>
+              Create your <em className={styles.titleItalic}>account.</em>
             </h1>
             <p className={styles.pageSubtitle}>
-              Create your founder credentials first — next you&apos;ll choose your plan or take our
-              30-second quiz.
+              Verify your WhatsApp number, then choose your plan.
             </p>
           </div>
 
           {errorMsg && (
             <div role="alert" className={styles.alertError}>
-              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+              <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className={styles.form}>
+          <form onSubmit={handleSubmitSignup} className={styles.form}>
             <div className={styles.fieldGroup}>
               <label htmlFor="auth-name" className={styles.label}>
-                Full Name
+                Full name
               </label>
-              <div className={styles.inputWrap}>
-                <User size={16} className={styles.inputIcon} />
-                <input
-                  id="auth-name"
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={100}
-                  autoComplete="name"
-                  placeholder="e.g. Riya Patel"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={styles.input}
-                />
-              </div>
+              <input
+                id="auth-name"
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                autoComplete="name"
+                placeholder="Riya Patel"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={styles.input}
+              />
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <label htmlFor="auth-phone" className={styles.label}>
+                WhatsApp number
+              </label>
+              <input
+                id="auth-phone"
+                type="tel"
+                required
+                autoComplete="tel"
+                placeholder="+91 98200 12345"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={styles.input}
+              />
             </div>
 
             <div className={styles.fieldGroup}>
               <label htmlFor="auth-email" className={styles.label}>
-                Work Email
+                Work email
               </label>
-              <div className={styles.inputWrap}>
-                <Mail size={16} className={styles.inputIcon} />
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="name@business.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={styles.input}
-                />
-              </div>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="name@business.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={styles.input}
+              />
             </div>
 
             <div className={styles.fieldGroup}>
               <label htmlFor="auth-password" className={styles.label}>
-                Create Password <span className={styles.labelMuted}>(minimum 8 characters)</span>
+                Password <span className={styles.labelMuted}>(8+ characters)</span>
               </label>
               <div className={styles.inputWrap}>
-                <Lock size={16} className={styles.inputIcon} />
                 <input
                   id="auth-password"
                   type={showPassword ? "text" : "password"}
@@ -728,7 +1065,7 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                   minLength={8}
                   maxLength={128}
                   autoComplete="new-password"
-                  placeholder="Minimum 8 characters"
+                  placeholder="Create a password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={`${styles.input} ${styles.inputPassword}`}
@@ -739,52 +1076,69 @@ function AuthEntryInner({ initialMode }: { initialMode: "signup" | "login" }) {
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   className={styles.eyeBtn}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
+              {password.length > 0 && (
+                <div className={styles.strengthRow} aria-live="polite">
+                  <div className={styles.strengthBars}>
+                    {[1, 2, 3, 4].map((bar) => (
+                      <span
+                        key={bar}
+                        className={`${styles.strengthBar} ${
+                          bar <= passwordStrength.score
+                            ? passwordStrength.score <= 2
+                              ? styles.strengthBarWeak
+                              : styles.strengthBarStrong
+                            : ""
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className={styles.strengthLabel}>{passwordStrength.label}</span>
+                </div>
+              )}
             </div>
 
             <button type="submit" disabled={submitting} className={styles.primarySubmit}>
               {submitting ? (
                 <>
-                  <Loader2 size={16} className={styles.spin} />
-                  <span>Creating Account...</span>
+                  <Loader2 size={15} className={styles.spin} />
+                  <span>Sending WhatsApp code...</span>
                 </>
               ) : (
                 <>
-                  <span>Continue to Product &amp; Pricing</span>
-                  <ArrowRight size={16} className={styles.submitArrow} />
+                  <span>Send WhatsApp code</span>
+                  <ArrowRight size={15} />
                 </>
               )}
             </button>
           </form>
 
-          <div className={styles.signupAltActions}>
-            <Link href="/pricing" className={styles.quizNudgeLink}>
-              <Sparkles size={14} />
-              <span>Want to compare plans &amp; take the 30-sec quiz first?</span>
-            </Link>
-
-            <div className={styles.switchBar}>
-              <span>Already have an account?</span>
-              <Link href="/login" className={styles.switchActionLink}>
-                <span>Sign In</span>
-                <ArrowRight size={14} />
+          <div className={styles.authMetaFooter}>
+            <div className={styles.switchRow}>
+              <span>
+                Already have an account?{" "}
+                <Link href="/login" className={styles.textActionLink}>
+                  Sign in
+                </Link>
+              </span>
+              <Link href="/pricing" className={styles.subtleLink}>
+                Compare plans
               </Link>
             </div>
+            <p className={styles.legalNote}>
+              By continuing, you agree to our{" "}
+              <Link href="/terms" className={styles.subtleLink}>
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className={styles.subtleLink}>
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </div>
-
-          <p className={styles.footerNote}>
-            By continuing, you agree to our{" "}
-            <Link href="/terms" className={styles.helperLink}>
-              Terms
-            </Link>{" "}
-            and{" "}
-            <Link href="/privacy" className={styles.helperLink}>
-              Privacy Policy
-            </Link>
-            .
-          </p>
         </div>
       </div>
     </section>
@@ -799,7 +1153,7 @@ export default function AuthEntryCard({ initialMode }: { initialMode: "signup" |
           <div className={`${styles.flowShell} ${styles.narrowShell}`}>
             <div className={styles.card}>
               <div className={styles.loadingCenter}>
-                <Loader2 size={18} className={styles.spin} />
+                <Loader2 size={16} className={styles.spin} />
                 <span>Loading...</span>
               </div>
             </div>

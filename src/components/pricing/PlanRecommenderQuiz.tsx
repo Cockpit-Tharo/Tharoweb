@@ -86,7 +86,7 @@ function localFallbackRecommendation(answers: {
         ? "Our sales team will scope a multi-wedding Planner Agency Pass for your hospitality desk."
         : "Our sales team will configure a dedicated Single Celebration suite for your upcoming wedding.";
   } else {
-    reason = `${catalog.displayName} is onboarding via our sales & engineering desk — let us configure it for your team.`;
+    reason = `${catalog.displayName} is onboarding via our sales and engineering desk: let us configure it for your team.`;
   }
 
   const card = catalog.plans.find((p) => p.id === planId) || catalog.plans[0];

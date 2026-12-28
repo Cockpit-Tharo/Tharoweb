@@ -486,6 +486,74 @@ export function resolveVerticalDestinationUrl(
   return `${origin}${suffix}`;
 }
 
+export interface CoreOtpChallengeResponse {
+  success: boolean;
+  challengeId: string;
+  maskedPhone: string;
+  expiresInSeconds: number;
+  retryAfterSeconds: number;
+  channel?: string;
+  devPreviewCode?: string;
+}
+
+export async function getOtpConfig(): Promise<{
+  whatsappOtpEnabled: boolean;
+  configured: boolean;
+  mode: "whatsapp" | "unconfigured" | "dev_console";
+}> {
+  return coreRequest("/auth/otp/config", {
+    method: "GET",
+    skipAuth: true,
+  });
+}
+
+export async function requestSignupOtp(input: {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+}): Promise<CoreOtpChallengeResponse> {
+  return coreRequest<CoreOtpChallengeResponse>("/auth/otp/request-signup", {
+    method: "POST",
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function requestLoginOtp(input: {
+  phone: string;
+}): Promise<CoreOtpChallengeResponse> {
+  return coreRequest<CoreOtpChallengeResponse>("/auth/otp/request-login", {
+    method: "POST",
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function resendAuthOtp(input: {
+  challengeId: string;
+}): Promise<CoreOtpChallengeResponse> {
+  return coreRequest<CoreOtpChallengeResponse>("/auth/otp/resend", {
+    method: "POST",
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function verifyAuthOtp(input: {
+  challengeId: string;
+  code: string;
+  totpCode?: string;
+}): Promise<CoreAuthResponse> {
+  const res = await coreRequest<CoreAuthResponse>("/auth/otp/verify", {
+    method: "POST",
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+  storeAuthSession({ accessToken: res.accessToken, user: res.user });
+  return res;
+}
+
 export async function registerUser(input: {
   name: string;
   email: string;

@@ -102,7 +102,7 @@ export const STATIC_VERTICAL_CATALOGS: VerticalCatalogDefinition[] = [
     shortName: "Wedding & Events",
     launchStatus: "coming_soon",
     defaultBillingUnit: "event",
-    headline: "Tailored per-celebration & planner agency rollouts — talk to sales.",
+    headline: "Tailored per-celebration and planner agency rollouts. Talk to sales.",
     plans: [
       {
         id: "single_event",
@@ -143,7 +143,7 @@ export const STATIC_VERTICAL_CATALOGS: VerticalCatalogDefinition[] = [
     shortName: "Dental & Clinics",
     launchStatus: "coming_soon",
     defaultBillingUnit: "month",
-    headline: "Private rollout for dental & specialty clinics — talk to sales to onboard.",
+    headline: "Private rollout for dental and specialty clinics. Talk to sales to onboard.",
     plans: [
       {
         id: "clinic_suite",
@@ -168,7 +168,7 @@ export const STATIC_VERTICAL_CATALOGS: VerticalCatalogDefinition[] = [
     shortName: "Real Estate Brokers",
     launchStatus: "coming_soon",
     defaultBillingUnit: "month",
-    headline: "Private rollout for channel partners & brokerages — talk to sales to onboard.",
+    headline: "Private rollout for channel partners and brokerages. Talk to sales to onboard.",
     plans: [
       {
         id: "brokerage_suite",
@@ -193,7 +193,7 @@ export const STATIC_VERTICAL_CATALOGS: VerticalCatalogDefinition[] = [
     shortName: "Real Estate Developers",
     launchStatus: "coming_soon",
     defaultBillingUnit: "month",
-    headline: "Private rollout for builders & township developers — talk to sales to onboard.",
+    headline: "Private rollout for builders and township developers. Talk to sales to onboard.",
     plans: [
       {
         id: "developer_suite",

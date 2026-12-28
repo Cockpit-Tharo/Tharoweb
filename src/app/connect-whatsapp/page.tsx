@@ -2,20 +2,20 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   CheckCircle2,
   ExternalLink,
-  Info,
   Loader2,
   MessageSquare,
   RefreshCw,
   ShieldAlert,
 } from "lucide-react";
 import styles from "@/components/auth/AuthFlow.module.css";
+import OnboardingStepper from "@/components/auth/OnboardingStepper";
 import {
   CoreChannelSummary,
   CoreChannelsResponse,
@@ -35,7 +35,9 @@ function defaultLineLabelForVertical(vertical?: string | null): string {
   if (v === "salon") return "Main Salon Reception";
   if (v === "dental" || v === "clinic") return "Clinic Front Desk";
   if (v === "wedding") return "Event Concierge Line";
-  if (v === "broker_os" || v === "developer_os" || v === "real_estate") return "Property Sales Desk";
+  if (v === "broker_os" || v === "developer_os" || v === "real_estate") {
+    return "Property Sales Desk";
+  }
   return "Primary Business WhatsApp";
 }
 
@@ -44,6 +46,12 @@ function formatModeLabel(mode?: string | null): string {
   if (m === "coex" || m === "coexistence") return "WhatsApp Business App Coexistence";
   return "Dedicated Cloud API";
 }
+
+const PREFLIGHT_STEPS = [
+  "Update WhatsApp Business App on your phone to the latest version.",
+  "Ensure no conflicting provider is linked under Settings > Business Platform.",
+  "Keep Meta Business Manager admin access ready to approve permissions.",
+] as const;
 
 function ConnectWhatsAppInner() {
   const searchParams = useSearchParams();
@@ -55,7 +63,7 @@ function ConnectWhatsAppInner() {
   const [selectedWorkspace, setSelectedWorkspace] = useState<CoreWorkspaceSummary | null>(null);
 
   const [channelsState, setChannelsState] = useState<CoreChannelsResponse | null>(null);
-  const [lineLabel, setLineLabel] = useState("Main Salon Reception");
+  const [lineLabel, setLineLabel] = useState("Primary Business WhatsApp");
   const [launchingSignup, setLaunchingSignup] = useState(false);
   const [syncingChannelId, setSyncingChannelId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -134,9 +142,7 @@ function ConnectWhatsAppInner() {
       return;
     }
     if (!channelsState?.metaAppId || !channelsState?.metaConfigId) {
-      setErrorMsg(
-        "Meta Embedded Signup credentials (META_APP_ID, META_APP_SECRET, META_EMBEDDED_SIGNUP_CONFIG_ID) are pending configuration on tharo-core."
-      );
+      setErrorMsg("Meta Embedded Signup credentials are pending setup on the backend.");
       return;
     }
 
@@ -197,11 +203,11 @@ function ConnectWhatsAppInner() {
   if (loading) {
     return (
       <section className={styles.pageSection}>
-        <div className={styles.flowShell}>
+        <div className={`${styles.flowShell} ${styles.narrowShell}`}>
           <div className={styles.card}>
             <div className={styles.loadingCenter}>
-              <Loader2 size={18} className={styles.spin} />
-              <span>Loading WhatsApp Embedded Signup...</span>
+              <Loader2 size={16} className={styles.spin} />
+              <span>Loading...</span>
             </div>
           </div>
         </div>
@@ -212,18 +218,35 @@ function ConnectWhatsAppInner() {
   if (!isAuthenticated) {
     return (
       <section className={styles.pageSection}>
-        <div className={`${styles.flowShell} ${styles.narrowShell}`}>
-          <div className={styles.card}>
-            <div>
-              <h1 className={styles.pageTitle}>Sign in to connect WhatsApp.</h1>
+        <div className={styles.editorialGrid}>
+          <aside className={styles.mediaPanel}>
+            <Image
+              src="/images/auth-courtyard.jpg"
+              alt="Sunlit sandstone courtyard hallway"
+              fill
+              priority
+              sizes="(max-width: 900px) 100vw, 440px"
+              className={styles.mediaImg}
+            />
+            <div className={styles.mediaScrim} aria-hidden="true" />
+            <div className={styles.mediaOverlay}>
+              <p className={styles.mediaCaption}>Keep your existing business number.</p>
+            </div>
+          </aside>
+
+          <div className={styles.formPanel}>
+            <div className={styles.headerBlock}>
+              <span className={styles.stepLabel}>Step 3 of 3</span>
+              <h1 className={styles.pageTitle}>
+                Sign in to connect <em className={styles.titleItalic}>WhatsApp.</em>
+              </h1>
               <p className={styles.pageSubtitle}>
-                Log in to your Tharo account to link your WhatsApp Business number via Meta
-                Embedded Signup.
+                Log in to link your number through Meta Embedded Signup.
               </p>
             </div>
             <Link href="/login?next=/connect-whatsapp" className={styles.primarySubmit}>
-              <span>Sign In</span>
-              <ArrowRight size={16} />
+              <span>Sign in</span>
+              <ArrowRight size={15} />
             </Link>
           </div>
         </div>
@@ -236,19 +259,21 @@ function ConnectWhatsAppInner() {
       <section className={styles.pageSection}>
         <div className={`${styles.flowShell} ${styles.narrowShell}`}>
           <div className={styles.card}>
-            <div>
-              <h1 className={styles.pageTitle}>Activate a workspace first.</h1>
+            <div className={styles.headerBlock}>
+              <span className={styles.stepLabel}>Workspace required</span>
+              <h1 className={styles.pageTitle}>
+                Activate a <em className={styles.titleItalic}>workspace first.</em>
+              </h1>
               <p className={styles.pageSubtitle}>
-                Embedded Signup links a WhatsApp Business number to an active workspace. Choose your
-                vertical and plan or accept a pending team invitation first.
+                Choose a plan or accept a team invitation before connecting WhatsApp.
               </p>
             </div>
             <Link href="/onboarding" className={styles.primarySubmit}>
-              <span>Choose Vertical &amp; Plan</span>
-              <ArrowRight size={16} />
+              <span>Choose plan</span>
+              <ArrowRight size={15} />
             </Link>
             <Link href="/login" className={styles.secondaryBtn}>
-              <span>Check Pending Team Invites</span>
+              <span>Check pending invites</span>
             </Link>
           </div>
         </div>
@@ -269,192 +294,165 @@ function ConnectWhatsAppInner() {
   return (
     <section className={styles.pageSection}>
       <div className={styles.flowShell}>
-        <div className={styles.stepperRow} aria-label="Onboarding steps">
-          <div className={`${styles.stepItem} ${styles.stepItemDone}`}>
-            <span className={styles.stepNum}>1</span>
-            <span className={styles.stepText}>Account</span>
-          </div>
-          <span className={styles.stepConnector} />
-          <div className={`${styles.stepItem} ${styles.stepItemDone}`}>
-            <span className={styles.stepNum}>2</span>
-            <span className={styles.stepText}>Plan &amp; Pay</span>
-          </div>
-          <span className={styles.stepConnector} />
-          <div className={`${styles.stepItem} ${styles.stepItemActive}`}>
-            <span className={styles.stepNum}>3</span>
-            <span className={styles.stepText}>Connect WhatsApp</span>
-          </div>
-        </div>
+        <OnboardingStepper currentStep={3} />
 
-        <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <div>
-              <h1 className={styles.pageTitle}>Connect WhatsApp Business.</h1>
-              <p className={styles.pageSubtitle}>
-                Official Meta Embedded Signup v5 for{" "}
-                <strong>{selectedWorkspace.name}</strong>. Link your existing WhatsApp Business App
-                number (Coexistence) or provision a dedicated Cloud API line.
+        <div className={styles.editorialGrid}>
+          <aside className={styles.mediaPanel}>
+            <Image
+              src="/images/auth-courtyard.jpg"
+              alt="Sunlit sandstone courtyard hallway"
+              fill
+              priority
+              sizes="(max-width: 900px) 100vw, 440px"
+              className={styles.mediaImg}
+            />
+            <div className={styles.mediaScrim} aria-hidden="true" />
+            <div className={styles.mediaOverlay}>
+              <p className={styles.mediaCaption}>
+                Link your number in under two minutes.
               </p>
             </div>
-            <Link href="/signup" className={styles.outlineBtn}>
-              <ArrowLeft size={14} />
-              <span>Workspaces</span>
-            </Link>
-          </div>
+          </aside>
 
-          {workspaces.length > 1 && (
-            <div className={styles.fieldGroup}>
-              <label htmlFor="active-ws-select" className={styles.label}>
-                Target Workspace
-              </label>
-              <select
-                id="active-ws-select"
-                value={selectedWorkspace.tenantId}
-                onChange={(e) => void handleWorkspaceChange(e.target.value)}
-                className={styles.selectField}
-              >
-                {workspaces.map((ws) => (
-                  <option key={ws.tenantId} value={ws.tenantId}>
-                    {ws.name} ({ws.vertical})
-                  </option>
-                ))}
-              </select>
+          <div className={styles.formPanel}>
+            <div className={styles.cardHeader}>
+              <div className={styles.headerBlock}>
+                <span className={styles.stepLabel}>Step 3 of 3</span>
+                <h1 className={styles.pageTitle}>
+                  Connect <em className={styles.titleItalic}>WhatsApp.</em>
+                </h1>
+                <p className={styles.pageSubtitle}>
+                  Meta Embedded Signup for <strong>{selectedWorkspace.name}</strong>.
+                </p>
+              </div>
+              <Link href="/signup" className={styles.outlineBtn}>
+                <ArrowLeft size={13} />
+                <span>Workspaces</span>
+              </Link>
             </div>
-          )}
 
-          {errorMsg && (
-            <div role="alert" className={styles.alertError}>
-              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div role="status" className={styles.alertSuccess}>
-              <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          <div className={styles.checklistBox}>
-            <div className={styles.checklistTitle}>
-              <Info size={16} />
-              <span>Pre-Flight Checklist Before Scanning Meta QR / OAuth</span>
-            </div>
-            <ul className={styles.checklistItems}>
-              <li>
-                <Check size={14} className={styles.checklistIcon} />
-                <span>
-                  Update WhatsApp Business App on your phone to the latest version if connecting an
-                  existing business number via Coexistence.
-                </span>
-              </li>
-              <li>
-                <Check size={14} className={styles.checklistIcon} />
-                <span>
-                  Confirm Phone Settings &gt; Account &gt; Business Platform has no conflicting
-                  linked third-party provider.
-                </span>
-              </li>
-              <li>
-                <Check size={14} className={styles.checklistIcon} />
-                <span>
-                  Keep Meta Business Manager admin access ready to approve{" "}
-                  <strong>whatsapp_business_management</strong> and{" "}
-                  <strong>whatsapp_business_messaging</strong> permissions.
-                </span>
-              </li>
-            </ul>
-          </div>
-
-          {!metaReady && (
-            <div className={styles.alertInfo}>
-              <strong>Meta Embedded Signup Credentials Pending Configuration</strong>
-              <span>
-                The connection button activates automatically once{" "}
-                <code>META_APP_ID</code>, <code>META_APP_SECRET</code>, and{" "}
-                <code>META_EMBEDDED_SIGNUP_CONFIG_ID</code> are set in{" "}
-                <code>tharo-core/kernel-os</code> environment variables and{" "}
-                <code>tharo.tech</code> is added to Meta App Domains.
-              </span>
-            </div>
-          )}
-
-          {channelsState?.canSelfConnectChannel === false && (
-            <div className={styles.alertError}>
-              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
-              <span>
-                Your workspace administrator has restricted new WhatsApp connections or this
-                workspace has reached its channel limit.
-              </span>
-            </div>
-          )}
-
-          <div className={styles.fieldGroup}>
-            <label htmlFor="line-label" className={styles.label}>
-              WhatsApp Line Label
-            </label>
-            <input
-              id="line-label"
-              type="text"
-              maxLength={80}
-              placeholder="e.g. Main Salon Reception"
-              value={lineLabel}
-              onChange={(e) => setLineLabel(e.target.value)}
-              className={`${styles.input} ${styles.inputNoIcon}`}
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled={
-              launchingSignup || !metaReady || channelsState?.canSelfConnectChannel === false
-            }
-            onClick={() => void handleLaunchEmbeddedSignup()}
-            className={styles.primarySubmit}
-          >
-            {launchingSignup ? (
-              <>
-                <Loader2 size={16} className={styles.spin} />
-                <span>Completing Meta Embedded Signup...</span>
-              </>
-            ) : (
-              <>
-                <MessageSquare size={16} />
-                <span>Connect WhatsApp via Meta Embedded Signup</span>
-                <ArrowRight size={16} />
-              </>
+            {workspaces.length > 1 && (
+              <div className={styles.fieldGroup}>
+                <label htmlFor="active-ws-select" className={styles.label}>
+                  Workspace
+                </label>
+                <select
+                  id="active-ws-select"
+                  value={selectedWorkspace.tenantId}
+                  onChange={(e) => void handleWorkspaceChange(e.target.value)}
+                  className={styles.selectField}
+                >
+                  {workspaces.map((ws) => (
+                    <option key={ws.tenantId} value={ws.tenantId}>
+                      {ws.name} ({ws.vertical})
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-          </button>
 
-          {connectedChannels.length > 0 && (
-            <div className={styles.listStack}>
-              <span className={styles.label}>
-                Connected WhatsApp Numbers ({connectedChannels.length} /{" "}
-                {channelsState?.maxWhatsAppNumbers || 1})
-              </span>
-              {connectedChannels.map((ch) => {
-                const isCoex =
-                  ch.connectionMode === "coex" || ch.connectionMode === "coexistence";
-                const canRetrySync =
-                  isCoex &&
-                  ch.historySyncStatus !== "completed" &&
-                  ch.historySyncStatus !== "declined";
-                return (
-                  <div key={ch.channelId} className={styles.listRowCard}>
-                    <div>
-                      <div className={styles.rowTitle}>
-                        {ch.label} ({ch.displayPhoneNumber || ch.phoneNumberId})
+            {errorMsg && (
+              <div role="alert" className={styles.alertError}>
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div role="status" className={styles.alertSuccess}>
+                <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            <ol className={styles.guideList}>
+              {PREFLIGHT_STEPS.map((text, idx) => (
+                <li key={idx} className={styles.guideItem}>
+                  <span className={styles.guideNum}>0{idx + 1}</span>
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ol>
+
+            {!metaReady && (
+              <div className={styles.alertInfo}>
+                <span>
+                  Meta app credentials are pending backend setup. You can open your dashboard below
+                  and connect WhatsApp later.
+                </span>
+              </div>
+            )}
+
+            {channelsState?.canSelfConnectChannel === false && (
+              <div className={styles.alertError}>
+                <ShieldAlert size={15} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <span>
+                  New WhatsApp connections are restricted by your workspace admin or channel limit.
+                </span>
+              </div>
+            )}
+
+            <div className={styles.fieldGroup}>
+              <label htmlFor="line-label" className={styles.label}>
+                Line label
+              </label>
+              <input
+                id="line-label"
+                type="text"
+                maxLength={80}
+                placeholder="Primary Business WhatsApp"
+                value={lineLabel}
+                onChange={(e) => setLineLabel(e.target.value)}
+                className={styles.input}
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={
+                launchingSignup || !metaReady || channelsState?.canSelfConnectChannel === false
+              }
+              onClick={() => void handleLaunchEmbeddedSignup()}
+              className={styles.primarySubmit}
+            >
+              {launchingSignup ? (
+                <>
+                  <Loader2 size={15} className={styles.spin} />
+                  <span>Connecting...</span>
+                </>
+              ) : (
+                <>
+                  <MessageSquare size={15} />
+                  <span>Connect WhatsApp via Meta</span>
+                </>
+              )}
+            </button>
+
+            {connectedChannels.length > 0 && (
+              <div className={styles.listStack}>
+                <span className={styles.label}>
+                  Connected ({connectedChannels.length} / {channelsState?.maxWhatsAppNumbers || 1})
+                </span>
+                {connectedChannels.map((ch) => {
+                  const isCoex =
+                    ch.connectionMode === "coex" || ch.connectionMode === "coexistence";
+                  const canRetrySync =
+                    isCoex &&
+                    ch.historySyncStatus !== "completed" &&
+                    ch.historySyncStatus !== "declined";
+                  return (
+                    <div key={ch.channelId} className={styles.listRowCard}>
+                      <div>
+                        <div className={styles.rowTitle}>
+                          {ch.label} ({ch.displayPhoneNumber || ch.phoneNumberId})
+                        </div>
+                        <div className={styles.rowMeta}>
+                          <span className={styles.modeTagRect}>
+                            {formatModeLabel(ch.connectionMode)}
+                          </span>{" "}
+                          &middot; {ch.status || "CONNECTED"}
+                        </div>
                       </div>
-                      <div className={styles.rowMeta}>
-                        <span className={styles.modeTagRect}>
-                          {formatModeLabel(ch.connectionMode)}
-                        </span>{" "}
-                        &middot; Status: {ch.status || "CONNECTED"} &middot; Quality:{" "}
-                        {ch.qualityRating || "GREEN"}
-                      </div>
-                    </div>
-                    <div className={styles.rowActions}>
                       {canRetrySync && (
                         <button
                           type="button"
@@ -463,24 +461,24 @@ function ConnectWhatsAppInner() {
                           className={styles.outlineBtn}
                         >
                           {syncingChannelId === ch.channelId ? (
-                            <Loader2 size={13} className={styles.spin} />
+                            <Loader2 size={12} className={styles.spin} />
                           ) : (
-                            <RefreshCw size={13} />
+                            <RefreshCw size={12} />
                           )}
-                          <span>Sync 24h History</span>
+                          <span>Sync history</span>
                         </button>
                       )}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
 
-          <a href={workspaceLaunchUrl} className={styles.secondaryBtn}>
-            <span>Skip for now — Open {selectedWorkspace.name} Dashboard</span>
-            <ExternalLink size={15} />
-          </a>
+            <a href={workspaceLaunchUrl} className={styles.secondaryBtn}>
+              <span>Skip for now: Open dashboard</span>
+              <ExternalLink size={14} />
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -492,11 +490,11 @@ export default function ConnectWhatsAppPage() {
     <Suspense
       fallback={
         <section className={styles.pageSection}>
-          <div className={styles.flowShell}>
+          <div className={`${styles.flowShell} ${styles.narrowShell}`}>
             <div className={styles.card}>
               <div className={styles.loadingCenter}>
-                <Loader2 size={18} className={styles.spin} />
-                <span>Loading Embedded Signup portal...</span>
+                <Loader2 size={16} className={styles.spin} />
+                <span>Loading...</span>
               </div>
             </div>
           </div>
