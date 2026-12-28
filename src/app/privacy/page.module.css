@@ -197,6 +197,17 @@
   margin: 0;
 }
 
+.inlineLink {
+  color: #008069;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.inlineLink:hover {
+  color: #0D3B2E;
+}
+
 @media (max-width: 768px) {
   .legalPage {
     padding: 5rem 1rem 4rem;

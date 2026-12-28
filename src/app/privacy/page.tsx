@@ -21,7 +21,7 @@ export default function PrivacyPage() {
             <span>·</span>
             <span>Entity: Tharo Technologies LLP</span>
             <span>·</span>
-            <span>Compliance: DPDP Act 2023 &amp; Meta BSP Standards</span>
+            <span>Compliance: DPDP Act 2023 &amp; Meta Tech Provider Standards</span>
           </div>
         </header>
 
@@ -59,9 +59,10 @@ export default function PrivacyPage() {
               <li className={styles.bulletItem}>
                 <CheckCircle2 size={16} className={styles.bulletIcon} />
                 <span>
-                  <strong>WhatsApp Messaging Metadata:</strong> Phone numbers, delivery status webhooks (sent,
-                  delivered, read), message timestamps, and interactive button payload IDs necessary to execute
-                  state machine transitions.
+                  <strong>WhatsApp Messaging &amp; Embedded Signup Metadata:</strong> Business account identifiers
+                  (WABA ID and phone number ID), phone numbers, profile display names, encrypted integration tokens,
+                  delivery status webhooks (sent, delivered, read), message timestamps, and interactive button payload
+                  IDs necessary to execute state machine transitions.
                 </span>
               </li>
               <li className={styles.bulletItem}>
@@ -130,7 +131,7 @@ export default function PrivacyPage() {
             <p className={styles.paragraph}>
               When payment links (e.g., Razorpay, Stripe, Cashfree) are generated on WhatsApp for appointment deposits
               or order settlement, Tharo systems only pass transaction IDs and settlement verification webhooks.
-              <strong> Tharo never accesses, stores, or handles customer credit card numbers, UPI PINs, or bank account credentials.</strong>
+              <strong> Tharo never accesses, stores, or handles customer credit card numbers, UPI PINs, or bank account credentials.</strong>{" "}
               Settlements deposit directly into your verified merchant banking account.
             </p>
           </section>
@@ -138,18 +139,50 @@ export default function PrivacyPage() {
           <section className={styles.sectionBlock}>
             <h2 className={styles.sectionTitle}>
               <span className={styles.sectionNum}>06</span>
-              <span>Data Retention &amp; Deletion Rights</span>
+              <span>Data Retention &amp; Deletion Rights (Including Meta Data Deletion)</span>
             </h2>
             <p className={styles.paragraph}>
-              Under the Indian Digital Personal Data Protection (DPDP) Act 2023 and GDPR, enterprise clients and their end
-              customers maintain the right to review, export, or permanently erase their personal records. Data purge
-              requests submitted to our compliance desk are executed across primary databases and automated backups
-              within 7 business days, or can be verified directly on our{" "}
-              <Link href="/data-deletion" className="underline">
-                User Data Deletion Portal
-              </Link>
-              .
+              Under the Indian Digital Personal Data Protection (DPDP) Act 2023, GDPR, and Meta Platform Terms,
+              workspace administrators and end customers retain the right to access, export, or permanently delete
+              their personal and Meta-provided data. We never sell Meta Platform Data or share it with third-party
+              advertisers. You can request data deletion in any of the following ways:
             </p>
+            <ul className={styles.bulletList}>
+              <li className={styles.bulletItem}>
+                <CheckCircle2 size={16} className={styles.bulletIcon} />
+                <span>
+                  <strong>Automated Facebook / Meta Data Deletion:</strong> Open Facebook{" "}
+                  <strong>Settings &amp; Privacy &gt; Settings &gt; Apps and Websites</strong>, remove{" "}
+                  <strong>Tharo</strong>, then open <strong>View Removed Apps and Websites &gt; Send Request</strong>.
+                  This invokes our signed Meta deletion callback (<code>https://api.tharo.tech/api/meta/data-deletion</code>)
+                  and returns a confirmation code you can verify on our{" "}
+                  <Link href="/data-deletion" className={styles.inlineLink}>
+                    User Data Deletion Portal
+                  </Link>
+                  .
+                </span>
+              </li>
+              <li className={styles.bulletItem}>
+                <CheckCircle2 size={16} className={styles.bulletIcon} />
+                <span>
+                  <strong>Disconnect a WhatsApp Business Number:</strong> For WhatsApp Business App Coexistence
+                  connections, open WhatsApp Business on your phone and go to{" "}
+                  <strong>Settings &gt; Account &gt; Business Platform &gt; Disconnect Account</strong>.
+                </span>
+              </li>
+              <li className={styles.bulletItem}>
+                <CheckCircle2 size={16} className={styles.bulletIcon} />
+                <span>
+                  <strong>Direct Workspace / Account Deletion:</strong> Email{" "}
+                  <a href={`mailto:${siteConfig.contact.cockpitEmail}`} className={styles.inlineLink}>
+                    {siteConfig.contact.cockpitEmail}
+                  </a>{" "}
+                  from your registered email address with the subject &ldquo;Data Deletion Request&rdquo;. Verified
+                  requests are purged from active databases within 7 business days and removed from encrypted
+                  offsite backups on the next scheduled retention cycle.
+                </span>
+              </li>
+            </ul>
           </section>
 
           <div className={styles.contactBox}>
