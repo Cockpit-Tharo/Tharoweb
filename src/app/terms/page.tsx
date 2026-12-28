@@ -47,20 +47,21 @@ export default function TermsPage() {
             </h2>
             <p className={styles.paragraph}>
               For standard vertical deployments (Dental, Salons, Events, Real Estate, and Logistics), Tharo commits
-              to a 5-business-day go-live cycle starting upon receipt of client Meta Business Manager administrator access:
+              to a 5-business-day go-live cycle starting upon completion of Meta Embedded Signup and Business Verification
+              (excluding third-party Meta review or approval delays):
             </p>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>
                 <CheckCircle2 size={16} className={styles.bulletIcon} />
                 <span>
-                  <strong>Days 1-2:</strong> Meta official verification, phone number porting/provisioning, and isolated
+                  <strong>Days 1-2:</strong> Meta Embedded Signup connection, phone number provisioning, and isolated
                   database schema initialization.
                 </span>
               </li>
               <li className={styles.bulletItem}>
                 <CheckCircle2 size={16} className={styles.bulletIcon} />
                 <span>
-                  <strong>Days 3-4:</strong> Vertical business logic configuration, interactive WhatsApp templates approval,
+                  <strong>Days 3-4:</strong> Vertical business logic configuration, interactive WhatsApp template submission,
                   and Pipo AI voice intent training.
                 </span>
               </li>
@@ -141,7 +142,7 @@ export default function TermsPage() {
               for verified duplicate charges, unresolved provisioning failures, or our 5-business-day
               turnkey setup SLA guarantee. Approved refunds are settled to the original payment
               method within 5–7 business days. Read our full{" "}
-              <Link href="/refunds" style={{ textDecoration: "underline", fontWeight: 600 }}>
+              <Link href="/refunds" className={styles.inlineLink}>
                 Refunds &amp; Cancellations Policy
               </Link>
               .
