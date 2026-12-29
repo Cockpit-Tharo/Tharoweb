@@ -51,17 +51,17 @@ const BUSINESS_PRODUCTS: QuizOption[] = [
 ];
 
 const TEAM_SIZE_OPTIONS: QuizOption[] = [
-  { id: "1-5", label: "1 to 5 people", hint: "Owner + compact front desk or small team" },
-  { id: "6-15", label: "6 to 15 people", hint: "Growing team across reception & staff" },
-  { id: "16-45", label: "16 to 45 people", hint: "Multi-team or multi-branch operations" },
-  { id: "45+", label: "45+ people", hint: "Large chain, franchise, or enterprise desk" },
+  { id: "1-5", label: "1 to 5 dashboard logins", hint: "Owner + front desk (Basic covers up to 5 logins)" },
+  { id: "6-15", label: "6 to 15 dashboard logins", hint: "Multiple receptionists or managers (Pro covers 15)" },
+  { id: "16-45", label: "16 to 45 dashboard logins", hint: "Large multi-branch operations (Ultra covers 50)" },
+  { id: "45+", label: "45+ dashboard logins", hint: "Enterprise or franchise-wide access" },
 ];
 
-const WHATSAPP_NUMBER_OPTIONS: QuizOption[] = [
-  { id: "1", label: "1 WhatsApp number", hint: "Single central business line" },
-  { id: "2-3", label: "2 to 3 numbers", hint: "Branch lines or separate sales & desk lines" },
-  { id: "4-15", label: "4 to 15 numbers", hint: "Dedicated number per branch or agent pod" },
-  { id: "15+", label: "15+ numbers or not sure", hint: "High-volume multi-line setup" },
+const BROKER_WHATSAPP_OPTIONS: QuizOption[] = [
+  { id: "1", label: "1 WhatsApp number", hint: "Single central brokerage line" },
+  { id: "2-3", label: "2 to 3 numbers", hint: "Compact 2 to 3 person channel partner desk" },
+  { id: "4-8", label: "4 to 8 numbers", hint: "Multi-pod or mandate sales team" },
+  { id: "9+", label: "9+ numbers", hint: "Large mandate / multi-city custom deployment" },
 ];
 
 function getDomainQuestions(vertical: string): {
@@ -240,31 +240,31 @@ function getDomainQuestions(vertical: string): {
       return {
         q3Title: "How many salon or spa branches do you operate?",
         q3Options: [
-          { id: "1", label: "1 studio / single branch", hint: "Independent salon or boutique spa" },
-          { id: "2-3", label: "2 to 3 branches", hint: "Growing local salon group" },
-          { id: "4-15", label: "4 to 15 branches", hint: "Multi-branch chain or franchise" },
-          { id: "16+", label: "16+ branches", hint: "National chain or academy network" },
+          { id: "1", label: "1 studio / single branch", hint: "Independent salon or boutique spa (Basic)" },
+          { id: "2-3", label: "2 to 3 branches", hint: "Growing local salon group (Pro)" },
+          { id: "4-15", label: "4 to 15 branches", hint: "Multi-branch chain or franchise (Ultra)" },
+          { id: "16+", label: "16+ branches", hint: "National chain or academy network (Custom)" },
         ],
         q4Title: "Which salon workflow matters most to you right now?",
         q4Options: [
-          { id: "bookings", label: "Chair calendar & no-show WhatsApp reminders", hint: "Keep chairs full automatically" },
-          { id: "pos_packages", label: "POS billing, membership packages & gift cards", hint: "Boost repeat client value" },
-          { id: "pipo_broadcasts", label: "WhatsApp campaigns & Pipo voice commands", hint: "Hands-free staff & marketing" },
-          { id: "multi_stock", label: "Cross-branch package roaming & stock transfers", hint: "Central HQ chain control" },
+          { id: "bookings_pos", label: "Chair calendar, POS billing & WhatsApp reminders", hint: "Included in Basic (₹2,499/mo)" },
+          { id: "broadcasts_core", label: "WhatsApp broadcasts & basic automated replies", hint: "Included in Basic (up to 4 workflows)" },
+          { id: "packages_voice", label: "Membership packages, gift cards & Pipo voice commands", hint: "Included from Pro (₹4,999/mo)" },
+          { id: "multi_stock", label: "Cross-branch package roaming & stock transfers", hint: "Included from Ultra (₹9,999/mo)" },
         ],
-        q5Title: "How often will you run broadcasts and Pipo AI voice actions?",
+        q5Title: "How much monthly automation & AI usage do you expect?",
         q5Options: [
-          { id: "light", label: "Light: booking confirmations & reminders", hint: "Fits 1,000 monthly AI credits" },
-          { id: "regular", label: "Regular: festive campaigns, packages & voice AI", hint: "Fits 2,500 monthly AI credits" },
-          { id: "heavy", label: "Heavy: chain-wide automation & analytics", hint: "Fits 6,000+ monthly AI credits" },
-          { id: "unsure", label: "Not sure yet", hint: "Need help estimating" },
+          { id: "light", label: "Core: reminders & up to 4 workflows", hint: "1,000 monthly AI credits (Basic)" },
+          { id: "regular", label: "Active: voice commands & up to 15 workflows", hint: "2,500 monthly AI credits (Pro)" },
+          { id: "heavy", label: "Heavy: chain-wide unlimited workflows", hint: "6,000 monthly AI credits (Ultra)" },
+          { id: "unsure", label: "Not sure yet (start small)", hint: "Recommends Basic if scale fits; upgrade anytime" },
         ],
         q6Title: "Do you need advanced reports, transfers, or ERP integrations?",
         q6Options: [
-          { id: "standard", label: "No, ready-to-use bookings & POS billing", hint: "Fastest single-studio setup" },
-          { id: "reports", label: "Period PDF reports, photo vault & payroll slabs", hint: "Full management suite" },
-          { id: "erp_transfers", label: "Inter-branch stock transfers, Tally / ERP / CAPI", hint: "Multi-branch governance" },
-          { id: "bespoke", label: "Custom franchise royalty sync or bespoke ERP", hint: "Dedicated engineering scope" },
+          { id: "standard", label: "No, bookings, POS billing & broadcasts are enough", hint: "Stays on Basic (₹2,499/mo)" },
+          { id: "reports", label: "Period PDF reports, photo vault & payroll slabs", hint: "Requires Pro (₹4,999/mo)" },
+          { id: "erp_transfers", label: "Inter-branch stock transfers, Tally / ERP / CAPI", hint: "Requires Ultra (₹9,999/mo)" },
+          { id: "bespoke", label: "Custom franchise royalty sync or bespoke ERP", hint: "Dedicated engineering scope (Custom)" },
         ],
       };
   }
@@ -276,11 +276,7 @@ function localFallbackRecommendation(answers: QuizAnswers): PlanQuizRecommendati
     STATIC_VERTICAL_CATALOGS.find((c) => c.vertical === (isOther ? "salon" : answers.vertical)) ||
     STATIC_VERTICAL_CATALOGS[0];
 
-  const isUnsure =
-    answers.branchCount === "unsure" ||
-    answers.priority === "custom" ||
-    answers.automationLevel === "unsure" ||
-    answers.integrations === "bespoke";
+  const wantsBespoke = answers.integrations === "bespoke";
 
   let planId = catalog.plans[0].id;
   let needsSalesConsultation = catalog.launchStatus !== "live";
@@ -294,17 +290,21 @@ function localFallbackRecommendation(answers: QuizAnswers): PlanQuizRecommendati
       "Your business workflow goes beyond our preset tiers. Share your details so our engineering team can scope the exact automation setup.";
     matchedSignals.push("Custom industry workflow");
   } else if (catalog.vertical === "salon") {
-    if (answers.branchCount === "16+" || answers.whatsappNumbers === "15+" || answers.integrations === "bespoke") {
+    if (
+      answers.branchCount === "16+" ||
+      answers.whatsappNumbers === "15+" ||
+      answers.teamSize === "45+" ||
+      wantsBespoke
+    ) {
       planId = "custom";
       needsSalesConsultation = true;
       reason =
-        "Your footprint or custom ERP requirements go beyond standard self-serve plans. Our engineering team will configure a dedicated setup.";
-      matchedSignals.push("16+ locations or bespoke integration");
+        "Your scale or custom ERP requirements go beyond standard self-serve plans. Our engineering team will configure a dedicated setup.";
+      matchedSignals.push("16+ locations, 15+ lines, 45+ logins, or bespoke ERP");
     } else if (
       answers.branchCount === "4-15" ||
       answers.whatsappNumbers === "4-15" ||
       answers.teamSize === "16-45" ||
-      answers.teamSize === "45+" ||
       answers.priority === "multi_stock" ||
       answers.automationLevel === "heavy" ||
       answers.integrations === "erp_transfers"
@@ -312,41 +312,38 @@ function localFallbackRecommendation(answers: QuizAnswers): PlanQuizRecommendati
       planId = "ultra";
       needsSalesConsultation = false;
       reason =
-        "Ultra covers 4 to 15 branches, up to 15 WhatsApp numbers, cross-branch package roaming, stock transfers, and 6,000 monthly Pipo AI credits.";
-      matchedSignals.push("Multi-branch or larger team scale");
-      matchedSignals.push("Chain controls, transfers, and ERP readiness");
+        "Ultra matches your needs with 4 to 15 branches, up to 15 WhatsApp numbers, 50 dashboard seats, cross-branch package roaming, stock transfers, and 6,000 monthly Pipo AI credits.";
+      matchedSignals.push("Multi-branch or larger dashboard team scale");
+      matchedSignals.push("Chain controls, transfers, or ERP readiness");
     } else if (
       answers.branchCount === "2-3" ||
       answers.whatsappNumbers === "2-3" ||
       answers.teamSize === "6-15" ||
-      answers.priority === "pos_packages" ||
-      answers.priority === "pipo_broadcasts" ||
+      answers.priority === "packages_voice" ||
       answers.automationLevel === "regular" ||
       answers.integrations === "reports"
     ) {
       planId = "pro";
       needsSalesConsultation = false;
       reason =
-        "Pro fits growing salons with up to 3 branches, 3 WhatsApp numbers, POS packages and gift cards, Pipo voice AI, and 2,500 monthly credits.";
-      matchedSignals.push("Up to 3 branches and 2 to 3 WhatsApp lines");
-      matchedSignals.push("Packages, broadcasts, and Pipo voice AI");
-    } else if (isUnsure) {
-      planId = "custom";
-      needsSalesConsultation = true;
-      reason =
-        "Because a few requirements are still open, a quick chat with our team will help pinpoint the leanest plan for you.";
-      matchedSignals.push("Open requirements needing guided scoping");
+        "Pro fits your requirements with up to 3 branches, 3 WhatsApp numbers, 15 logins, packages, gift cards, Pipo voice commands, PDF reports, and 2,500 monthly credits.";
+      matchedSignals.push("Multi-branch, extra logins/lines, or Pro-only tools");
     } else {
       planId = "basic";
       needsSalesConsultation = false;
       reason =
-        "Basic gives a single-studio salon chair bookings, POS billing, automated WhatsApp reminders, 1 WhatsApp number, and 1,000 monthly Pipo AI credits.";
-      matchedSignals.push("Single studio location & 1 WhatsApp line");
-      matchedSignals.push("Core bookings, billing, and reminders");
+        answers.automationLevel === "unsure"
+          ? "Start on Basic (₹2,499/mo) so you do not overpay. It covers 1 branch, 1 WhatsApp number, 5 logins, POS billing, reminders, broadcasts, and 1,000 monthly AI credits."
+          : "You qualify for Basic (₹2,499/mo): 1 branch, 1 WhatsApp number, 5 dashboard logins, chair bookings, POS billing, WhatsApp broadcasts, up to 4 workflows, and 1,000 monthly AI credits.";
+      matchedSignals.push("1 branch & 1 official WhatsApp number");
+      matchedSignals.push("Bookings, POS billing, reminders & broadcasts included");
     }
   } else if (catalog.vertical === "wedding") {
     planId =
-      answers.branchCount === "1" && answers.teamSize === "1-5" && answers.whatsappNumbers === "1"
+      answers.branchCount === "1" &&
+      answers.teamSize === "1-5" &&
+      answers.whatsappNumbers === "1" &&
+      answers.priority !== "agency_multi"
         ? "single_event"
         : "agency_pack";
     needsSalesConsultation = true;
@@ -354,11 +351,105 @@ function localFallbackRecommendation(answers: QuizAnswers): PlanQuizRecommendati
       planId === "agency_pack"
         ? "Based on your team and event volume, Planner Agency Pass matches best with reusable ceremony templates and multi-wedding hospitality desks."
         : "Single Celebration matches best with luxury digital invites, zero-OTP WhatsApp RSVPs, and QR gate check-in.";
-    matchedSignals.push(planId === "agency_pack" ? "Multi-celebration agency desk" : "Single celebration suite");
+    matchedSignals.push(
+      planId === "agency_pack" ? "Multi-celebration agency desk" : "Single celebration suite"
+    );
+  } else if (catalog.vertical === "dental") {
+    needsSalesConsultation = true;
+    if (
+      answers.branchCount === "16+" ||
+      answers.whatsappNumbers === "15+" ||
+      answers.teamSize === "45+" ||
+      wantsBespoke
+    ) {
+      planId = "custom";
+      reason = "Your clinic network or custom EHR requirements need a tailored architecture.";
+      matchedSignals.push("10+ clinics, 15+ lines, or custom EHR/lab sync");
+    } else if (
+      answers.branchCount === "4-15" ||
+      answers.whatsappNumbers === "4-15" ||
+      answers.teamSize === "16-45" ||
+      answers.automationLevel === "heavy" ||
+      answers.integrations === "erp"
+    ) {
+      planId = "ultra";
+      reason = "For a multi-branch clinic group, Ultra (₹9,999/mo) fits best. Onboarding via our team.";
+      matchedSignals.push("Multi-branch clinic group");
+    } else if (
+      answers.branchCount === "2-3" ||
+      answers.whatsappNumbers === "2-3" ||
+      answers.teamSize === "6-15" ||
+      answers.priority === "pos" ||
+      answers.priority === "pipo" ||
+      answers.automationLevel === "regular" ||
+      answers.integrations === "reports"
+    ) {
+      planId = "pro";
+      reason = "For a multi-doctor or specialty clinic, Pro (₹4,999/mo) fits best. Onboarding via our team.";
+      matchedSignals.push("Multi-doctor / treatment plans & recalls");
+    } else {
+      planId = "basic";
+      reason = "Your small clinic qualifies for Basic (₹2,499/mo). Onboarding via our team.";
+      matchedSignals.push("1 clinic (1 to 3 chairs) & 1 WhatsApp number");
+    }
+  } else if (catalog.vertical === "broker_os") {
+    needsSalesConsultation = true;
+    if (
+      answers.whatsappNumbers === "9+" ||
+      answers.whatsappNumbers === "15+" ||
+      answers.branchCount === "4-15" ||
+      answers.teamSize === "16-45" ||
+      answers.teamSize === "45+" ||
+      answers.priority === "custom" ||
+      wantsBespoke
+    ) {
+      planId = "custom";
+      reason =
+        "9+ WhatsApp lines or custom mandate workflows require a tailored deployment. Talk to sales.";
+      matchedSignals.push("9+ WhatsApp lines or custom brokerage scope");
+    } else if (
+      answers.whatsappNumbers === "4-8" ||
+      answers.branchCount === "2-3" ||
+      answers.teamSize === "6-15" ||
+      answers.automationLevel === "regular" ||
+      answers.automationLevel === "heavy" ||
+      answers.integrations === "erp" ||
+      answers.integrations === "reports"
+    ) {
+      planId = "brokerage_scale";
+      reason =
+        "Multi-pod brokerages and mandate desks typically start around ₹9,999/month (₹1.2L/year band). Talk to sales to activate.";
+      matchedSignals.push("Multi-pod / mandate desk (~₹9,999/mo band)");
+    } else {
+      planId = "brokerage_suite";
+      reason =
+        "Small 2 to 3 person channel partner desks start around ₹4,999/month. Talk to sales to activate.";
+      matchedSignals.push("Lean 2 to 3 person CP desk (~₹4,999/mo baseline)");
+    }
   } else {
     needsSalesConsultation = true;
-    reason = `Based on your answers, ${catalog.plans[0].label} matches your team size and workflow goals. Let our team activate this setup for you.`;
-    matchedSignals.push(`${catalog.displayName} tailored configuration`);
+    if (
+      answers.branchCount === "2-3" ||
+      answers.branchCount === "4-15" ||
+      answers.whatsappNumbers === "4-8" ||
+      answers.whatsappNumbers === "4-15" ||
+      answers.teamSize === "16-45" ||
+      answers.teamSize === "45+" ||
+      answers.priority === "custom" ||
+      answers.automationLevel === "heavy" ||
+      answers.integrations === "erp" ||
+      wantsBespoke
+    ) {
+      planId = "custom";
+      reason =
+        "Multi-project developer deployments and ERP integrations are custom-scoped with our engineering team.";
+      matchedSignals.push("Multi-project / enterprise ERP scope");
+    } else {
+      planId = "developer_suite";
+      reason =
+        "Single active project desks typically start around ₹9,999/month (₹1.2L/year band). Talk to sales to scope.";
+      matchedSignals.push("Single active project (~₹9,999/mo starting band)");
+    }
   }
 
   const card = catalog.plans.find((p) => p.id === planId) || catalog.plans[0];
@@ -532,7 +623,7 @@ export default function PlanRecommenderQuiz({
       ) : step === 1 ? (
         <div className={styles.stepBody}>
           <h3 className={styles.questionTitle}>
-            How big is your team needing dashboard or staff access?
+            How many people need dashboard login access?
           </h3>
           <div className={styles.optionGrid}>
             {TEAM_SIZE_OPTIONS.map((opt) => (
@@ -564,7 +655,15 @@ export default function PlanRecommenderQuiz({
             How many official WhatsApp numbers do you want connected?
           </h3>
           <div className={styles.optionGrid}>
-            {WHATSAPP_NUMBER_OPTIONS.map((opt) => (
+            {(answers.vertical === "broker_os"
+              ? BROKER_WHATSAPP_OPTIONS
+              : [
+                  { id: "1", label: "1 WhatsApp number", hint: "Single central business line (included in Basic)" },
+                  { id: "2-3", label: "2 to 3 numbers", hint: "Branch lines or separate sales & desk lines" },
+                  { id: "4-15", label: "4 to 15 numbers", hint: "Dedicated number per branch or agent pod" },
+                  { id: "15+", label: "15+ numbers", hint: "High-volume multi-line enterprise setup" },
+                ]
+            ).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
@@ -704,8 +803,14 @@ export default function PlanRecommenderQuiz({
                     </>
                   ) : result.confidence === "custom_required" ? (
                     "Custom setup recommended"
+                  ) : result.catalogCard.priceInr !== null ? (
+                    <>
+                      Suggested plan: {result.catalogCard.label} (₹
+                      {Number(result.catalogCard.priceInr).toLocaleString("en-IN")}/
+                      {result.catalogCard.billingUnit})
+                    </>
                   ) : (
-                    <>Suggested configuration: {result.catalogCard.label}</>
+                    <>Suggested setup: {result.catalogCard.label}</>
                   )}
                 </h3>
                 <p className={styles.resultReason}>{result.reason}</p>

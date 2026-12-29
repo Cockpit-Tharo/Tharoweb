@@ -22,6 +22,7 @@ export type SaasPlanTier =
   | "agency_pack"
   | "clinic_suite"
   | "brokerage_suite"
+  | "brokerage_scale"
   | "developer_suite"
   | "standard_pro"
   | "enterprise";
