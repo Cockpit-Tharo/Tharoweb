@@ -24,6 +24,21 @@ v0.1.0 - v0.19.6 (Architecture & Component Evolution)
 
 ---
 
+## [v1.3.1] - 2026-12-29
+### Align Meta Embedded Signup JS SDK Default to Graph API `v27.0`
+
+* **Author / Contributor:** Himank Lalani
+* **Date:** 29 December 2026
+* **Feature / Modification:**
+  - Updated `src/lib/metaEmbeddedSignup.ts` `FB.init({ version })` default from `"v24.0"` to `"v27.0"` while keeping Embedded Signup `extras: { version: "v5", setup: {} }` intact.
+  - Updated `.env.example` default to `NEXT_PUBLIC_META_GRAPH_API_VERSION=v27.0`.
+  - Paired with `tharo-core` `v3.14.28-dev` (`kernel-os` centralized dynamic `metaGraphConfig.ts`, `v27.0` backend/wedding migration, `account_settings_update` and `CALLING_VOICEMAIL_AUTO_ENABLED` webhook handlers, and `131049`/`131066` non-retryable non-opt-out guards).
+* **Why Added / Business Necessity:** Keeps `tharo.tech` Embedded Signup SDK initialization aligned with Meta's current `v27.0` Graph API version across both `tharo.tech` and `salon.tharo.tech`.
+* **Decision Rationale & Architecture:** Preserves `process.env.NEXT_PUBLIC_META_GRAPH_API_VERSION` override so Vercel build-time env vars control the active version cleanly.
+* **Verification:** `npx tsc --noEmit` PASS, `npx eslint src/lib/metaEmbeddedSignup.ts` PASS, `npm run build` PASS (37/37 static pages), stale version scan clean (`0` active refs below `v27.0`).
+
+---
+
 ## [v1.3.0] - 2026-12-29
 ### Bespoke Salon and Event Planner Pages, Honest 6 Question Plan Recommender, and Pricing Alignment
 
