@@ -24,6 +24,23 @@ v0.1.0 - v0.19.6 (Architecture & Component Evolution)
 
 ---
 
+## [v1.3.0] - 2026-12-29
+### Bespoke Salon and Event Planner Pages, Honest 6 Question Plan Recommender, and Pricing Alignment
+
+* **Author / Contributor:** Himank Lalani
+* **Date:** 29 December 2026
+* **Feature / Modification:**
+  - **Shared Editorial Solution Primitives (`src/components/solutions/`):** Added `SolutionShared.module.css` (warm beige `#F7F6EC` and deep forest `#0D3B2E` palette, Playfair Display and Hanken Grotesk pairing, zero hover lifts, zero rounded eyebrow pills) and `SolutionLeadForm.tsx` wired to `POST /api/public/website-leads`.
+  - **Dedicated Salon and Spa OS Page (`/solutions/salons`):** Built `src/app/solutions/salons/page.tsx`, `layout.tsx`, and `src/data/solutions/salonPageData.ts` covering four normal floor scenes, an interactive tabbed workbench (Chair Calendar, Billing and Packages, Staff WhatsApp Bot with `today` / `commission mar` / `leave` / `eod` preview and masked client numbers, and Multiple Branches), Pipo voice examples, live Salon pricing cards (`₹2,499` / `₹4,999` / `₹9,999` / Custom), enterprise chain callback form, and FAQs.
+  - **Dedicated Event Planner and Wedding OS Page (`/solutions/events`):** Built `src/app/solutions/events/page.tsx`, `layout.tsx`, and `src/data/solutions/eventsPageData.ts` with architectural courtyard imagery (`public/images/events-ceremony.jpg`), four real coordination gaps, an interactive Ceremony Shift Preview (on schedule, shift by 30 minutes, move indoors for rain), Planner / Host / Guest role breakdowns, post wedding ID cleanup vs. longer photo gallery retention, walkthrough request form, and FAQs.
+  - **Solutions Index Consistency:** Updated the `events` benchmark card in `src/app/solutions/page.tsx` to `Weddings & Events`.
+  - **Recent Prior Releases Included on `main`:** 6 question product wise Plan Recommender with honest zero upsell scoring (`62e227c`), Salon and Clinic rupee pricing with Talk to Sales bands for Events and Real Estate, and onboarding stepper overlap fix (`b377bbf`).
+* **Why Added / Business Necessity:** Replaces generic sector templates for our two highest context industries with grounded, human edited pages that convert Salon OS self serve buyers today and qualify Event Planner walkthrough requests directly into HQ Leads.
+* **Decision Rationale & Architecture:** Static App Router folders (`src/app/solutions/salons` and `src/app/solutions/events`) cleanly override the dynamic `[sector]` route while keeping existing links and SEO paths intact. Copy follows `humanizer-zh` and Zero Clutter rules (zero em dashes, zero emojis, zero random hyphens in headings or labels, zero backend jargon, zero z-axis hover lifts).
+* **Verification:** `npx next typegen` PASS, `npx tsc --noEmit` PASS, `npx eslint` PASS, and automated copy/asset audit CLEAN across all 8 files.
+
+---
+
 ## [v1.2.0] - 2026-12-18
 ### Unified tharo-core Integration, SaaS Onboarding Funnel, Meta Embedded Signup v5 & Standardized Pricing
 
