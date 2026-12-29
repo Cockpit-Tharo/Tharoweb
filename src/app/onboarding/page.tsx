@@ -495,6 +495,7 @@ function OnboardingContent() {
                     >
                       <PlanRecommenderQuiz
                         initialVertical={vertical}
+                        lockedVertical={isVerticalLocked ? activeCatalog.vertical : undefined}
                         embeddedMode
                         onSelectRecommendation={(recVertical, recPlanId) => {
                           setVertical(recVertical);
@@ -555,7 +556,7 @@ function OnboardingContent() {
                               </button>
                             </div>
                             <span className={styles.choiceDesc}>
-                              Pre-selected for your workspace — complete your {activeCatalog.shortName} plan below.
+                              Pre-selected for your workspace. Complete your {activeCatalog.shortName} plan below.
                             </span>
                           </div>
                         ) : (

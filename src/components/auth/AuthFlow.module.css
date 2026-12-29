@@ -6,14 +6,14 @@
 
 .pageSection {
   min-height: 100svh;
-  padding: 7.5rem 1.5rem 4rem;
+  padding: 8.5rem 1.5rem 4.5rem;
   background-color: var(--bg-beige);
   background-image: var(--bg-pattern-grid);
   background-size: var(--bg-pattern-size);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .flowShell {
@@ -21,11 +21,12 @@
   max-width: 980px;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.35rem;
 }
 
 .narrowShell {
   max-width: 480px;
+  margin: auto 0;
 }
 
 /* ─── SPLIT MINIMAL CARD (/login & /signup) ─── */
@@ -33,6 +34,7 @@
   width: 100%;
   max-width: 960px;
   min-height: 560px;
+  margin: auto 0;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   background: #ffffff;

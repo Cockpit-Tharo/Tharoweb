@@ -68,7 +68,10 @@ export interface PlanQuizRecommendation {
   vertical: string;
   launchStatus: VerticalLaunchStatus;
   recommendedPlanId: string;
+  needsSalesConsultation?: boolean;
+  confidence?: "high" | "custom_required";
   reason: string;
+  matchedSignals?: string[];
   catalogCard: VerticalPlanCard;
   verticalCatalog: VerticalCatalogDefinition;
 }
@@ -676,7 +679,10 @@ export async function recommendSaasPlan(input: {
   vertical?: string;
   branchCount?: string | number;
   teamSize?: string | number;
+  whatsappNumbers?: string | number;
   priority?: string;
+  automationLevel?: string;
+  integrations?: string;
 }): Promise<PlanQuizRecommendation> {
   return coreRequest("/saas/recommend-plan", {
     method: "POST",

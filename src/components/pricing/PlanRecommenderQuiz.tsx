@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Loader2,
   MessageSquare,
-  Sparkles,
 } from "lucide-react";
 import styles from "./PlanRecommenderQuiz.module.css";
 import {
@@ -20,73 +20,345 @@ import { STATIC_VERTICAL_CATALOGS } from "@/data/pricing";
 
 interface PlanRecommenderQuizProps {
   initialVertical?: string;
+  lockedVertical?: string;
   embeddedMode?: boolean;
   onSelectRecommendation?: (vertical: string, planId: string) => void;
 }
 
-const BUSINESS_TYPES = [
-  { id: "salon", label: "Salon & Luxury Spa", badge: "Self-Serve Live" },
-  { id: "wedding", label: "Wedding & Event Planning", badge: "Talk to Sales" },
-  { id: "dental", label: "Dental & Specialty Clinic", badge: "Talk to Sales" },
-  { id: "broker_os", label: "Real Estate Brokerage", badge: "Talk to Sales" },
-  { id: "developer_os", label: "Real Estate Developer", badge: "Talk to Sales" },
-] as const;
+interface QuizOption {
+  id: string;
+  label: string;
+  hint?: string;
+}
 
-const PRIORITIES = [
-  { id: "bookings", label: "Bookings, Reminders & No-Show Reduction" },
-  { id: "pos_billing", label: "POS Billing, Packages & Automated Invoices" },
-  { id: "pipo_broadcasts", label: "WhatsApp Broadcasts & Pipo Voice AI" },
-  { id: "multi_branch", label: "Multi-Branch Analytics & ERP Control" },
-] as const;
-
-function localFallbackRecommendation(answers: {
+interface QuizAnswers {
   vertical: string;
-  branchCount: string;
   teamSize: string;
+  whatsappNumbers: string;
+  branchCount: string;
   priority: string;
-}): PlanQuizRecommendation {
+  automationLevel: string;
+  integrations: string;
+}
+
+const BUSINESS_PRODUCTS: QuizOption[] = [
+  { id: "salon", label: "Salon & Luxury Spa", hint: "Chairs, stylists, POS, packages & WhatsApp bookings" },
+  { id: "wedding", label: "Wedding & Events", hint: "Digital invites, RSVPs, guest desk & QR check-in" },
+  { id: "dental", label: "Dental & Specialty Clinic", hint: "Multi-doctor schedule, recalls & treatment billing" },
+  { id: "broker_os", label: "Real Estate Brokerage", hint: "Multi-agent WhatsApp inbox, mandates & site visits" },
+  { id: "developer_os", label: "Real Estate Developer", hint: "Tower inventory, channel partners & RERA pings" },
+  { id: "other", label: "Other Business Automation", hint: "Custom workflows, bookings, CRM or ERP sync" },
+];
+
+const TEAM_SIZE_OPTIONS: QuizOption[] = [
+  { id: "1-5", label: "1 to 5 people", hint: "Owner + compact front desk or small team" },
+  { id: "6-15", label: "6 to 15 people", hint: "Growing team across reception & staff" },
+  { id: "16-45", label: "16 to 45 people", hint: "Multi-team or multi-branch operations" },
+  { id: "45+", label: "45+ people", hint: "Large chain, franchise, or enterprise desk" },
+];
+
+const WHATSAPP_NUMBER_OPTIONS: QuizOption[] = [
+  { id: "1", label: "1 WhatsApp number", hint: "Single central business line" },
+  { id: "2-3", label: "2 to 3 numbers", hint: "Branch lines or separate sales & desk lines" },
+  { id: "4-15", label: "4 to 15 numbers", hint: "Dedicated number per branch or agent pod" },
+  { id: "15+", label: "15+ numbers or not sure", hint: "High-volume multi-line setup" },
+];
+
+function getDomainQuestions(vertical: string): {
+  q3Title: string;
+  q3Options: QuizOption[];
+  q4Title: string;
+  q4Options: QuizOption[];
+  q5Title: string;
+  q5Options: QuizOption[];
+  q6Title: string;
+  q6Options: QuizOption[];
+} {
+  switch (vertical) {
+    case "wedding":
+      return {
+        q3Title: "How many celebrations do you manage per year?",
+        q3Options: [
+          { id: "1", label: "1 upcoming wedding", hint: "Single family or private celebration" },
+          { id: "2-10", label: "2 to 10 weddings / year", hint: "Boutique wedding studio" },
+          { id: "10+", label: "10+ multi-event agency", hint: "Simultaneous luxury hospitality desks" },
+          { id: "unsure", label: "Not sure yet", hint: "Exploring event formats" },
+        ],
+        q4Title: "What matters most for your guests and hosts?",
+        q4Options: [
+          { id: "rsvp", label: "Digital invites & 1-tap WhatsApp RSVPs", hint: "Zero-OTP guest flows" },
+          { id: "checkin", label: "QR gate check-in & live guest concierge", hint: "Ceremony schedule & travel help" },
+          { id: "agency_multi", label: "Reusable agency templates & multi-event desk", hint: "Manage multiple weddings together" },
+          { id: "custom", label: "Custom travel, flights & VIP logistics", hint: "Bespoke concierge workflows" },
+        ],
+        q5Title: "How much automated WhatsApp messaging do you expect?",
+        q5Options: [
+          { id: "light", label: "Invites & key ceremony reminders", hint: "Essential event timeline updates" },
+          { id: "regular", label: "Broadcasts, travel updates & live memories", hint: "Full guest engagement" },
+          { id: "heavy", label: "Multi-wedding automated host & vendor flows", hint: "Agency-wide automation" },
+          { id: "unsure", label: "Not sure yet", hint: "Help me estimate" },
+        ],
+        q6Title: "Do you need custom branding or external integrations?",
+        q6Options: [
+          { id: "standard", label: "Standard luxury theme & custom slug", hint: "Fast launch" },
+          { id: "reports", label: "Custom domain & guest export reports", hint: "Branded web portal" },
+          { id: "erp", label: "Custom RSVP webhooks & vendor coordination", hint: "External system sync" },
+          { id: "bespoke", label: "Bespoke design & custom engineering", hint: "Tailored wedding architecture" },
+        ],
+      };
+
+    case "dental":
+      return {
+        q3Title: "How many dental chairs or clinic locations do you run?",
+        q3Options: [
+          { id: "1", label: "1 clinic (1 to 3 chairs)", hint: "Single-location practice" },
+          { id: "2-3", label: "4 to 10 chairs / multi-doctor", hint: "Busy specialty clinic" },
+          { id: "4-15", label: "Multi-branch clinic group", hint: "2+ locations under one brand" },
+          { id: "unsure", label: "Not sure yet", hint: "Expanding soon" },
+        ],
+        q4Title: "Which clinical workflow is your biggest priority?",
+        q4Options: [
+          { id: "bookings", label: "Doctor schedules & 6-month hygiene recalls", hint: "Cut no-shows automatically" },
+          { id: "pos", label: "Treatment plans, consent forms & GST billing", hint: "Clean billing & patient history" },
+          { id: "pipo", label: "WhatsApp post-op care PDFs & Pipo voice notes", hint: "Hands-free clinical updates" },
+          { id: "custom", label: "Custom lab tracking or EHR integration", hint: "External clinic systems" },
+        ],
+        q5Title: "How heavily will your desk use WhatsApp automation?",
+        q5Options: [
+          { id: "light", label: "Appointment confirmations & reminders", hint: "Core front-desk automation" },
+          { id: "regular", label: "Recalls, post-op guides & patient feedback", hint: "Automated retention" },
+          { id: "heavy", label: "Multi-clinic reporting & voice AI workflows", hint: "Full operations control" },
+          { id: "unsure", label: "Not sure yet", hint: "Need guidance" },
+        ],
+        q6Title: "Any software integrations or multi-location controls needed?",
+        q6Options: [
+          { id: "standard", label: "Ready-to-use clinic workspace", hint: "No external sync required" },
+          { id: "reports", label: "Period PDF reports & role-based staff access", hint: "Doctor vs reception access" },
+          { id: "erp", label: "Tally, Zoho, or diagnostic lab webhooks", hint: "Accounting & lab sync" },
+          { id: "bespoke", label: "Custom EHR / hospital architecture", hint: "Bespoke deployment" },
+        ],
+      };
+
+    case "broker_os":
+      return {
+        q3Title: "How many offices or sales pods do you manage?",
+        q3Options: [
+          { id: "1", label: "1 office / solo brokerage", hint: "Compact channel partner desk" },
+          { id: "2-3", label: "2 to 3 sales pods", hint: "Multiple micro-markets or projects" },
+          { id: "4-15", label: "Multi-city brokerage", hint: "Large CP network" },
+          { id: "unsure", label: "Not sure yet", hint: "Scaling team" },
+        ],
+        q4Title: "What is your biggest sales bottleneck today?",
+        q4Options: [
+          { id: "bookings", label: "Instant Meta Lead Ads follow-up & site visits", hint: "Zero lead leakage" },
+          { id: "pos", label: "1-tap branded mandate sharing on WhatsApp", hint: "Faster client proposals" },
+          { id: "pipo", label: "Multi-agent CoEx inbox with lead ownership", hint: "Keep agent numbers connected" },
+          { id: "custom", label: "Co-broking splits & custom CRM sync", hint: "Complex pipeline rules" },
+        ],
+        q5Title: "How much campaign & voice automation do you need?",
+        q5Options: [
+          { id: "light", label: "Lead capture & site-visit reminders", hint: "Core follow-up loop" },
+          { id: "regular", label: "Project launch broadcasts & Pipo voice AI", hint: "Active remarketing" },
+          { id: "heavy", label: "Automated lead routing, SLAs & pod analytics", hint: "High-volume sales floor" },
+          { id: "unsure", label: "Not sure yet", hint: "Need guidance" },
+        ],
+        q6Title: "Do you need external CRM or portal integrations?",
+        q6Options: [
+          { id: "standard", label: "Standard Meta Lead Ads & WhatsApp", hint: "Out-of-the-box setup" },
+          { id: "reports", label: "Agent performance reports & privacy masking", hint: "Protect lead phone numbers" },
+          { id: "erp", label: "Salesforce, Zoho, or 99acres/Housing webhooks", hint: "Bidirectional CRM sync" },
+          { id: "bespoke", label: "Custom mandate & commission architecture", hint: "Tailored brokerage build" },
+        ],
+      };
+
+    case "developer_os":
+      return {
+        q3Title: "How many active projects or towers are you selling?",
+        q3Options: [
+          { id: "1", label: "1 active project", hint: "Single residential or commercial tower" },
+          { id: "2-3", label: "2 to 4 projects", hint: "Multi-site developer" },
+          { id: "4-15", label: "5+ township / builder group", hint: "Portfolio-wide inventory" },
+          { id: "unsure", label: "Not sure yet", hint: "Upcoming launches" },
+        ],
+        q4Title: "Which developer workflow matters most first?",
+        q4Options: [
+          { id: "bookings", label: "Site visit scheduling & executive assignment", hint: "Fast buyer conversion" },
+          { id: "pos", label: "Master tower & unit inventory ledger", hint: "Real-time unit availability" },
+          { id: "pipo", label: "Channel partner attribution & CP portal", hint: "Clean CP tagging & payouts" },
+          { id: "custom", label: "RERA milestone demand notices & ERP sync", hint: "Post-sales automation" },
+        ],
+        q5Title: "What level of WhatsApp & AI automation fits your sales desk?",
+        q5Options: [
+          { id: "light", label: "Site visit reminders & brochure delivery", hint: "Core sales alerts" },
+          { id: "regular", label: "Launch broadcasts & Pipo voice updates", hint: "Multi-project engagement" },
+          { id: "heavy", label: "End-to-end pre-sales + post-sales automation", hint: "Full lifecycle control" },
+          { id: "unsure", label: "Not sure yet", hint: "Scope with engineering" },
+        ],
+        q6Title: "Which enterprise integrations are required?",
+        q6Options: [
+          { id: "standard", label: "Standalone Developer OS workspace", hint: "Fastest rollout" },
+          { id: "reports", label: "Executive dashboards & role governance", hint: "Management visibility" },
+          { id: "erp", label: "SAP, Salesforce, Tally, or RERA ERP sync", hint: "Enterprise data bridge" },
+          { id: "bespoke", label: "Private VPC / custom enterprise SLA", hint: "Dedicated architecture" },
+        ],
+      };
+
+    case "other":
+      return {
+        q3Title: "Roughly how many customer conversations do you handle daily?",
+        q3Options: [
+          { id: "1", label: "Under 50 chats / day", hint: "Boutique business volume" },
+          { id: "2-3", label: "50 to 250 chats / day", hint: "Active daily operations" },
+          { id: "4-15", label: "250+ chats / day", hint: "High-concurrency support & sales" },
+          { id: "unsure", label: "Not sure yet", hint: "Seasonal or growing volume" },
+        ],
+        q4Title: "What do you want WhatsApp to automate first?",
+        q4Options: [
+          { id: "bookings", label: "Appointments, bookings & reminders", hint: "Calendar-driven workflow" },
+          { id: "pos", label: "Order capture, billing & payment links", hint: "Sales & invoicing" },
+          { id: "pipo", label: "Shared team inbox & AI voice replies", hint: "Customer support & CRM" },
+          { id: "custom", label: "Custom ERP, inventory or dispatch flows", hint: "Tailored business logic" },
+        ],
+        q5Title: "How much campaign & workflow automation do you need?",
+        q5Options: [
+          { id: "light", label: "Essential alerts & reminders", hint: "Keep it simple" },
+          { id: "regular", label: "Broadcasts, segments & voice AI", hint: "Growth & retention" },
+          { id: "heavy", label: "Complex multi-step workflows & webhooks", hint: "Deep automation" },
+          { id: "unsure", label: "Not sure yet", hint: "Help us design it" },
+        ],
+        q6Title: "Do you need integrations with existing software?",
+        q6Options: [
+          { id: "standard", label: "No, standalone workspace is fine", hint: "Clean start" },
+          { id: "reports", label: "CSV/PDF reports & role controls", hint: "Team governance" },
+          { id: "erp", label: "Tally, Zoho, Shopify, or custom APIs", hint: "System integration" },
+          { id: "bespoke", label: "Custom build / unsure", hint: "Review with engineering" },
+        ],
+      };
+
+    case "salon":
+    default:
+      return {
+        q3Title: "How many salon or spa branches do you operate?",
+        q3Options: [
+          { id: "1", label: "1 studio / single branch", hint: "Independent salon or boutique spa" },
+          { id: "2-3", label: "2 to 3 branches", hint: "Growing local salon group" },
+          { id: "4-15", label: "4 to 15 branches", hint: "Multi-branch chain or franchise" },
+          { id: "16+", label: "16+ branches", hint: "National chain or academy network" },
+        ],
+        q4Title: "Which salon workflow matters most to you right now?",
+        q4Options: [
+          { id: "bookings", label: "Chair calendar & no-show WhatsApp reminders", hint: "Keep chairs full automatically" },
+          { id: "pos_packages", label: "POS billing, membership packages & gift cards", hint: "Boost repeat client value" },
+          { id: "pipo_broadcasts", label: "WhatsApp campaigns & Pipo voice commands", hint: "Hands-free staff & marketing" },
+          { id: "multi_stock", label: "Cross-branch package roaming & stock transfers", hint: "Central HQ chain control" },
+        ],
+        q5Title: "How often will you run broadcasts and Pipo AI voice actions?",
+        q5Options: [
+          { id: "light", label: "Light: booking confirmations & reminders", hint: "Fits 1,000 monthly AI credits" },
+          { id: "regular", label: "Regular: festive campaigns, packages & voice AI", hint: "Fits 2,500 monthly AI credits" },
+          { id: "heavy", label: "Heavy: chain-wide automation & analytics", hint: "Fits 6,000+ monthly AI credits" },
+          { id: "unsure", label: "Not sure yet", hint: "Need help estimating" },
+        ],
+        q6Title: "Do you need advanced reports, transfers, or ERP integrations?",
+        q6Options: [
+          { id: "standard", label: "No, ready-to-use bookings & POS billing", hint: "Fastest single-studio setup" },
+          { id: "reports", label: "Period PDF reports, photo vault & payroll slabs", hint: "Full management suite" },
+          { id: "erp_transfers", label: "Inter-branch stock transfers, Tally / ERP / CAPI", hint: "Multi-branch governance" },
+          { id: "bespoke", label: "Custom franchise royalty sync or bespoke ERP", hint: "Dedicated engineering scope" },
+        ],
+      };
+  }
+}
+
+function localFallbackRecommendation(answers: QuizAnswers): PlanQuizRecommendation {
+  const isOther = answers.vertical === "other";
   const catalog =
-    STATIC_VERTICAL_CATALOGS.find((c) => c.vertical === answers.vertical) ||
+    STATIC_VERTICAL_CATALOGS.find((c) => c.vertical === (isOther ? "salon" : answers.vertical)) ||
     STATIC_VERTICAL_CATALOGS[0];
 
-  let planId = catalog.plans[0].id;
-  let reason = "Tailored to your operational setup.";
+  const isUnsure =
+    answers.branchCount === "unsure" ||
+    answers.priority === "custom" ||
+    answers.automationLevel === "unsure" ||
+    answers.integrations === "bespoke";
 
-  if (catalog.vertical === "salon") {
-    if (answers.branchCount === "16+") {
+  let planId = catalog.plans[0].id;
+  let needsSalesConsultation = catalog.launchStatus !== "live";
+  let reason = "Matched to your operational answers.";
+  const matchedSignals: string[] = [];
+
+  if (isOther) {
+    planId = "custom";
+    needsSalesConsultation = true;
+    reason =
+      "Your business workflow goes beyond our preset tiers. Share your details so our engineering team can scope the exact automation setup.";
+    matchedSignals.push("Custom industry workflow");
+  } else if (catalog.vertical === "salon") {
+    if (answers.branchCount === "16+" || answers.whatsappNumbers === "15+" || answers.integrations === "bespoke") {
       planId = "custom";
+      needsSalesConsultation = true;
       reason =
-        "Your 16+ branch footprint is best served by a custom multi-region architecture and ERP sync.";
+        "Your footprint or custom ERP requirements go beyond standard self-serve plans. Our engineering team will configure a dedicated setup.";
+      matchedSignals.push("16+ locations or bespoke integration");
     } else if (
       answers.branchCount === "4-15" ||
-      answers.teamSize === "20+" ||
-      answers.priority === "multi_branch"
+      answers.whatsappNumbers === "4-15" ||
+      answers.teamSize === "16-45" ||
+      answers.teamSize === "45+" ||
+      answers.priority === "multi_stock" ||
+      answers.automationLevel === "heavy" ||
+      answers.integrations === "erp_transfers"
     ) {
       planId = "ultra";
+      needsSalesConsultation = false;
       reason =
-        "Ultra unlocks 4–15 branches, cross-branch package roaming, stock transfers, and 6,000 Pipo AI credits.";
+        "Ultra covers 4 to 15 branches, up to 15 WhatsApp numbers, cross-branch package roaming, stock transfers, and 6,000 monthly Pipo AI credits.";
+      matchedSignals.push("Multi-branch or larger team scale");
+      matchedSignals.push("Chain controls, transfers, and ERP readiness");
     } else if (
       answers.branchCount === "2-3" ||
-      answers.teamSize === "6-20" ||
-      answers.priority === "pos_billing" ||
-      answers.priority === "pipo_broadcasts"
+      answers.whatsappNumbers === "2-3" ||
+      answers.teamSize === "6-15" ||
+      answers.priority === "pos_packages" ||
+      answers.priority === "pipo_broadcasts" ||
+      answers.automationLevel === "regular" ||
+      answers.integrations === "reports"
     ) {
       planId = "pro";
+      needsSalesConsultation = false;
       reason =
-        "Pro supports up to 3 branches, gift cards/packages, WhatsApp broadcasts, and Pipo voice automation.";
+        "Pro fits growing salons with up to 3 branches, 3 WhatsApp numbers, POS packages and gift cards, Pipo voice AI, and 2,500 monthly credits.";
+      matchedSignals.push("Up to 3 branches and 2 to 3 WhatsApp lines");
+      matchedSignals.push("Packages, broadcasts, and Pipo voice AI");
+    } else if (isUnsure) {
+      planId = "custom";
+      needsSalesConsultation = true;
+      reason =
+        "Because a few requirements are still open, a quick chat with our team will help pinpoint the leanest plan for you.";
+      matchedSignals.push("Open requirements needing guided scoping");
     } else {
       planId = "basic";
+      needsSalesConsultation = false;
       reason =
-        "Basic gives a single-branch salon complete chair bookings, POS billing, and WhatsApp reminders.";
+        "Basic gives a single-studio salon chair bookings, POS billing, automated WhatsApp reminders, 1 WhatsApp number, and 1,000 monthly Pipo AI credits.";
+      matchedSignals.push("Single studio location & 1 WhatsApp line");
+      matchedSignals.push("Core bookings, billing, and reminders");
     }
   } else if (catalog.vertical === "wedding") {
-    planId = answers.branchCount === "1" ? "single_event" : "agency_pack";
+    planId =
+      answers.branchCount === "1" && answers.teamSize === "1-5" && answers.whatsappNumbers === "1"
+        ? "single_event"
+        : "agency_pack";
+    needsSalesConsultation = true;
     reason =
       planId === "agency_pack"
-        ? "Our sales team will scope a multi-wedding Planner Agency Pass for your hospitality desk."
-        : "Our sales team will configure a dedicated Single Celebration suite for your upcoming wedding.";
+        ? "Based on your team and event volume, Planner Agency Pass matches best with reusable ceremony templates and multi-wedding hospitality desks."
+        : "Single Celebration matches best with luxury digital invites, zero-OTP WhatsApp RSVPs, and QR gate check-in.";
+    matchedSignals.push(planId === "agency_pack" ? "Multi-celebration agency desk" : "Single celebration suite");
   } else {
-    reason = `${catalog.displayName} is onboarding via our sales and engineering desk: let us configure it for your team.`;
+    needsSalesConsultation = true;
+    reason = `Based on your answers, ${catalog.plans[0].label} matches your team size and workflow goals. Let our team activate this setup for you.`;
+    matchedSignals.push(`${catalog.displayName} tailored configuration`);
   }
 
   const card = catalog.plans.find((p) => p.id === planId) || catalog.plans[0];
@@ -94,7 +366,10 @@ function localFallbackRecommendation(answers: {
     vertical: catalog.vertical,
     launchStatus: catalog.launchStatus,
     recommendedPlanId: card.id,
+    needsSalesConsultation,
+    confidence: needsSalesConsultation && card.id === "custom" ? "custom_required" : "high",
     reason,
+    matchedSignals,
     catalogCard: card,
     verticalCatalog: catalog,
   };
@@ -102,19 +377,25 @@ function localFallbackRecommendation(answers: {
 
 export default function PlanRecommenderQuiz({
   initialVertical = "salon",
+  lockedVertical,
   embeddedMode = false,
   onSelectRecommendation,
 }: PlanRecommenderQuizProps) {
-  const [step, setStep] = useState<number>(1);
-  const [vertical, setVertical] = useState<string>(initialVertical || "salon");
-  const [branchCount, setBranchCount] = useState<string>("1");
-  const [teamSize, setTeamSize] = useState<string>("1-5");
-  const [priority, setPriority] = useState<string>("bookings");
+  const skipProductStep = Boolean(lockedVertical);
+  const [step, setStep] = useState<number>(skipProductStep ? 1 : 0);
+  const [answers, setAnswers] = useState<QuizAnswers>({
+    vertical: lockedVertical || initialVertical || "salon",
+    teamSize: "",
+    whatsappNumbers: "",
+    branchCount: "",
+    priority: "",
+    automationLevel: "",
+    integrations: "",
+  });
 
   const [computing, setComputing] = useState(false);
   const [result, setResult] = useState<PlanQuizRecommendation | null>(null);
 
-  // Inline Talk to Sales state when result is coming_soon or custom
   const [leadName, setLeadName] = useState("");
   const [leadPhone, setLeadPhone] = useState("");
   const [leadEmail, setLeadEmail] = useState("");
@@ -123,34 +404,38 @@ export default function PlanRecommenderQuiz({
   const [leadSaved, setLeadSaved] = useState(false);
   const [leadError, setLeadError] = useState<string | null>(null);
 
-  const scaleOptions =
-    vertical === "wedding"
-      ? [
-          { id: "1", label: "1 Celebration / Wedding" },
-          { id: "2-10", label: "2–10 Events per Year" },
-          { id: "10+", label: "10+ Multi-Event Agency" },
-        ]
-      : [
-          { id: "1", label: "1 Branch / Location" },
-          { id: "2-3", label: "2–3 Branches" },
-          { id: "4-15", label: "4–15 Branches" },
-          { id: "16+", label: "16+ Branches / Group" },
-        ];
+  const domainQuestions = useMemo(
+    () => getDomainQuestions(answers.vertical),
+    [answers.vertical]
+  );
 
-  const handleFinishQuiz = async (chosenPriority: string) => {
-    setPriority(chosenPriority);
+  const totalQuestions = skipProductStep ? 6 : 7;
+  const currentQuestionDisplay = skipProductStep ? step : step + 1;
+  const progressPct =
+    step > 6 ? 100 : Math.round((currentQuestionDisplay / totalQuestions) * 100);
+
+  const finishQuiz = async (finalAnswers: QuizAnswers) => {
     setComputing(true);
     setLeadSaved(false);
     setLeadError(null);
-    const payload = { vertical, branchCount, teamSize, priority: chosenPriority };
     try {
-      const apiRes = await recommendSaasPlan(payload);
+      const apiRes = await recommendSaasPlan(finalAnswers);
       setResult(apiRes);
     } catch {
-      setResult(localFallbackRecommendation(payload));
+      setResult(localFallbackRecommendation(finalAnswers));
     } finally {
       setComputing(false);
-      setStep(5);
+      setStep(7);
+    }
+  };
+
+  const selectAnswer = (field: keyof QuizAnswers, value: string, nextStep: number) => {
+    const updated = { ...answers, [field]: value };
+    setAnswers(updated);
+    if (nextStep === 7) {
+      void finishQuiz(updated);
+    } else {
+      setStep(nextStep);
     }
   };
 
@@ -158,7 +443,7 @@ export default function PlanRecommenderQuiz({
     e.preventDefault();
     if (!result || submittingLead) return;
     if (!leadPhone.trim() && !leadEmail.trim()) {
-      setLeadError("Please enter a phone number or email address.");
+      setLeadError("Enter a phone number or email address so our team can reach you.");
       return;
     }
     setLeadError(null);
@@ -171,151 +456,231 @@ export default function PlanRecommenderQuiz({
         email: leadEmail.trim() || undefined,
         businessName: leadBusiness.trim() || undefined,
         vertical: result.vertical,
-        branchCount,
-        teamSize,
+        branchCount: answers.branchCount,
+        teamSize: answers.teamSize,
         recommendedPlanId: result.recommendedPlanId,
-        quizAnswers: { vertical, branchCount, teamSize, priority },
-        message: `Plan Quiz Recommendation: ${result.verticalCatalog.displayName} (${result.catalogCard.label})`,
+        quizAnswers: { ...answers },
+        message: `Plan Finder Result: ${result.verticalCatalog.displayName} (${result.catalogCard.label})`,
       });
       setLeadSaved(true);
     } catch (err: unknown) {
-      setLeadError(err instanceof Error ? err.message : "Could not submit your request.");
+      setLeadError(err instanceof Error ? err.message : "Could not submit your inquiry.");
     } finally {
       setSubmittingLead(false);
     }
   };
 
   const resetQuiz = () => {
-    setStep(1);
+    setStep(skipProductStep ? 1 : 0);
     setResult(null);
     setLeadSaved(false);
     setLeadError(null);
   };
 
+  const canSelfServe = Boolean(
+    result &&
+      !result.needsSalesConsultation &&
+      result.launchStatus === "live" &&
+      result.catalogCard.priceInr !== null
+  );
+
+  const selectedProductLabel =
+    BUSINESS_PRODUCTS.find((p) => p.id === answers.vertical)?.label || "Your Business";
+
   return (
     <div className={styles.quizShell}>
       <div className={styles.quizHeader}>
         <div className={styles.quizEyebrow}>
-          <Sparkles size={14} />
-          <span>30-Second Plan Finder</span>
+          <span>Plan Finder</span>
+          {step >= 1 && step <= 6 && (
+            <span className={styles.quizProductTag}>{selectedProductLabel}</span>
+          )}
         </div>
         <div className={styles.quizProgress}>
-          {step <= 4 ? `Question ${step} of 4` : "Your Recommended Setup"}
+          {step <= 6 ? `Question ${currentQuestionDisplay} of ${totalQuestions}` : "Recommended Setup"}
         </div>
+      </div>
+
+      <div className={styles.progressTrack} aria-hidden="true">
+        <div className={styles.progressFill} style={{ width: `${progressPct}%` }} />
       </div>
 
       {computing ? (
         <div className={styles.loadingRow}>
-          <Loader2 size={18} className={styles.spin} />
-          <span>Matching the ideal workspace setup...</span>
+          <Loader2 size={17} className={styles.spin} />
+          <span>Analyzing your workflow and scale...</span>
         </div>
-      ) : step === 1 ? (
+      ) : step === 0 ? (
         <div className={styles.stepBody}>
-          <h3 className={styles.questionTitle}>1. What type of business do you run?</h3>
+          <h3 className={styles.questionTitle}>Which business product are you setting up?</h3>
           <div className={styles.optionGrid}>
-            {BUSINESS_TYPES.map((item) => (
+            {BUSINESS_PRODUCTS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  setVertical(item.id);
-                  setBranchCount(item.id === "wedding" ? "1" : "1");
-                  setStep(2);
-                }}
+                onClick={() => selectAnswer("vertical", item.id, 1)}
                 className={`${styles.optionBtn} ${
-                  vertical === item.id ? styles.optionBtnActive : ""
+                  answers.vertical === item.id ? styles.optionBtnActive : ""
                 }`}
               >
                 <span className={styles.optionLabel}>{item.label}</span>
-                <span className={styles.optionMeta}>{item.badge}</span>
+                {item.hint && <span className={styles.optionHint}>{item.hint}</span>}
               </button>
             ))}
           </div>
         </div>
-      ) : step === 2 ? (
+      ) : step === 1 ? (
         <div className={styles.stepBody}>
           <h3 className={styles.questionTitle}>
-            {vertical === "wedding"
-              ? "2. How many celebrations do you manage?"
-              : "2. How many branches or locations do you operate?"}
+            How big is your team needing dashboard or staff access?
           </h3>
           <div className={styles.optionGrid}>
-            {scaleOptions.map((opt) => (
+            {TEAM_SIZE_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => {
-                  setBranchCount(opt.id);
-                  setStep(3);
-                }}
+                onClick={() => selectAnswer("teamSize", opt.id, 2)}
                 className={`${styles.optionBtn} ${
-                  branchCount === opt.id ? styles.optionBtnActive : ""
+                  answers.teamSize === opt.id ? styles.optionBtnActive : ""
                 }`}
               >
                 <span className={styles.optionLabel}>{opt.label}</span>
+                {opt.hint && <span className={styles.optionHint}>{opt.hint}</span>}
+              </button>
+            ))}
+          </div>
+          {!skipProductStep && (
+            <div className={styles.navRow}>
+              <button type="button" onClick={() => setStep(0)} className={styles.backBtn}>
+                <ArrowLeft size={13} />
+                <span>Back</span>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : step === 2 ? (
+        <div className={styles.stepBody}>
+          <h3 className={styles.questionTitle}>
+            How many official WhatsApp numbers do you want connected?
+          </h3>
+          <div className={styles.optionGrid}>
+            {WHATSAPP_NUMBER_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => selectAnswer("whatsappNumbers", opt.id, 3)}
+                className={`${styles.optionBtn} ${
+                  answers.whatsappNumbers === opt.id ? styles.optionBtnActive : ""
+                }`}
+              >
+                <span className={styles.optionLabel}>{opt.label}</span>
+                {opt.hint && <span className={styles.optionHint}>{opt.hint}</span>}
               </button>
             ))}
           </div>
           <div className={styles.navRow}>
             <button type="button" onClick={() => setStep(1)} className={styles.backBtn}>
-              <ArrowLeft size={14} />
+              <ArrowLeft size={13} />
               <span>Back</span>
             </button>
           </div>
         </div>
       ) : step === 3 ? (
         <div className={styles.stepBody}>
-          <h3 className={styles.questionTitle}>
-            3. How many team members need WhatsApp &amp; Dashboard access?
-          </h3>
+          <h3 className={styles.questionTitle}>{domainQuestions.q3Title}</h3>
           <div className={styles.optionGrid}>
-            {[
-              { id: "1-5", label: "1–5 Team Members" },
-              { id: "6-20", label: "6–20 Team Members" },
-              { id: "20+", label: "20+ Team Members" },
-            ].map((opt) => (
+            {domainQuestions.q3Options.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => {
-                  setTeamSize(opt.id);
-                  setStep(4);
-                }}
+                onClick={() => selectAnswer("branchCount", opt.id, 4)}
                 className={`${styles.optionBtn} ${
-                  teamSize === opt.id ? styles.optionBtnActive : ""
+                  answers.branchCount === opt.id ? styles.optionBtnActive : ""
                 }`}
               >
                 <span className={styles.optionLabel}>{opt.label}</span>
+                {opt.hint && <span className={styles.optionHint}>{opt.hint}</span>}
               </button>
             ))}
           </div>
           <div className={styles.navRow}>
             <button type="button" onClick={() => setStep(2)} className={styles.backBtn}>
-              <ArrowLeft size={14} />
+              <ArrowLeft size={13} />
               <span>Back</span>
             </button>
           </div>
         </div>
       ) : step === 4 ? (
         <div className={styles.stepBody}>
-          <h3 className={styles.questionTitle}>4. What is your top priority right now?</h3>
+          <h3 className={styles.questionTitle}>{domainQuestions.q4Title}</h3>
           <div className={styles.optionGrid}>
-            {PRIORITIES.map((opt) => (
+            {domainQuestions.q4Options.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => void handleFinishQuiz(opt.id)}
+                onClick={() => selectAnswer("priority", opt.id, 5)}
                 className={`${styles.optionBtn} ${
-                  priority === opt.id ? styles.optionBtnActive : ""
+                  answers.priority === opt.id ? styles.optionBtnActive : ""
                 }`}
               >
                 <span className={styles.optionLabel}>{opt.label}</span>
+                {opt.hint && <span className={styles.optionHint}>{opt.hint}</span>}
               </button>
             ))}
           </div>
           <div className={styles.navRow}>
             <button type="button" onClick={() => setStep(3)} className={styles.backBtn}>
-              <ArrowLeft size={14} />
+              <ArrowLeft size={13} />
+              <span>Back</span>
+            </button>
+          </div>
+        </div>
+      ) : step === 5 ? (
+        <div className={styles.stepBody}>
+          <h3 className={styles.questionTitle}>{domainQuestions.q5Title}</h3>
+          <div className={styles.optionGrid}>
+            {domainQuestions.q5Options.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => selectAnswer("automationLevel", opt.id, 6)}
+                className={`${styles.optionBtn} ${
+                  answers.automationLevel === opt.id ? styles.optionBtnActive : ""
+                }`}
+              >
+                <span className={styles.optionLabel}>{opt.label}</span>
+                {opt.hint && <span className={styles.optionHint}>{opt.hint}</span>}
+              </button>
+            ))}
+          </div>
+          <div className={styles.navRow}>
+            <button type="button" onClick={() => setStep(4)} className={styles.backBtn}>
+              <ArrowLeft size={13} />
+              <span>Back</span>
+            </button>
+          </div>
+        </div>
+      ) : step === 6 ? (
+        <div className={styles.stepBody}>
+          <h3 className={styles.questionTitle}>{domainQuestions.q6Title}</h3>
+          <div className={styles.optionGrid}>
+            {domainQuestions.q6Options.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => selectAnswer("integrations", opt.id, 7)}
+                className={`${styles.optionBtn} ${
+                  answers.integrations === opt.id ? styles.optionBtnActive : ""
+                }`}
+              >
+                <span className={styles.optionLabel}>{opt.label}</span>
+                {opt.hint && <span className={styles.optionHint}>{opt.hint}</span>}
+              </button>
+            ))}
+          </div>
+          <div className={styles.navRow}>
+            <button type="button" onClick={() => setStep(5)} className={styles.backBtn}>
+              <ArrowLeft size={13} />
               <span>Back</span>
             </button>
           </div>
@@ -325,12 +690,23 @@ export default function PlanRecommenderQuiz({
           <div className={styles.resultCard}>
             <div className={styles.resultTop}>
               <div>
-                <div className={styles.resultVertical}>{result.verticalCatalog.displayName}</div>
+                <div className={styles.resultVertical}>
+                  {answers.vertical === "other"
+                    ? "Custom Business Automation"
+                    : result.verticalCatalog.displayName}
+                </div>
                 <h3 className={styles.resultTitle}>
-                  Recommended: {result.catalogCard.label}
-                  {result.launchStatus === "live" && result.catalogCard.priceInr !== null
-                    ? ` · ₹${result.catalogCard.priceInr.toLocaleString("en-IN")}/mo`
-                    : ""}
+                  {canSelfServe ? (
+                    <>
+                      Best fit: {result.catalogCard.label} (₹
+                      {Number(result.catalogCard.priceInr).toLocaleString("en-IN")}/
+                      {result.catalogCard.billingUnit})
+                    </>
+                  ) : result.confidence === "custom_required" ? (
+                    "Custom setup recommended"
+                  ) : (
+                    <>Suggested configuration: {result.catalogCard.label}</>
+                  )}
                 </h3>
                 <p className={styles.resultReason}>{result.reason}</p>
               </div>
@@ -339,7 +715,18 @@ export default function PlanRecommenderQuiz({
               </button>
             </div>
 
-            {result.launchStatus === "live" && result.catalogCard.priceInr !== null ? (
+            {result.matchedSignals && result.matchedSignals.length > 0 && (
+              <ul className={styles.signalList}>
+                {result.matchedSignals.map((sig, i) => (
+                  <li key={i}>
+                    <Check size={13} strokeWidth={2.5} className={styles.signalIcon} />
+                    <span>{sig}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {canSelfServe ? (
               <div className={styles.resultActions}>
                 {onSelectRecommendation ? (
                   <button
@@ -347,7 +734,7 @@ export default function PlanRecommenderQuiz({
                     onClick={() =>
                       onSelectRecommendation(result.vertical, result.recommendedPlanId)
                     }
-                    className="btn-primary"
+                    className={styles.primaryQuizBtn}
                   >
                     <span>Select {result.catalogCard.label} Plan</span>
                     <ArrowRight size={15} />
@@ -357,7 +744,7 @@ export default function PlanRecommenderQuiz({
                     href={`/signup?vertical=${encodeURIComponent(
                       result.vertical
                     )}&plan=${encodeURIComponent(result.recommendedPlanId)}`}
-                    className="btn-primary"
+                    className={styles.primaryQuizBtn}
                   >
                     <span>Continue with {result.catalogCard.label}</span>
                     <ArrowRight size={15} />
@@ -368,15 +755,16 @@ export default function PlanRecommenderQuiz({
               <div className={styles.savedNotice}>
                 <CheckCircle2 size={16} />
                 <span>
-                  Thanks! Our sales &amp; onboarding team received your requirements and will reach
-                  out shortly.
+                  Your answers and configuration summary have been sent to our engineering desk. We
+                  will reach out shortly.
                 </span>
               </div>
             ) : (
               <form onSubmit={handleSaveQuizLead} className={styles.salesForm}>
                 <div className={styles.salesHint}>
-                  Leave your details and our team will share a custom walkthrough and commercial
-                  plan for your business.
+                  {result.confidence === "custom_required"
+                    ? "Because your requirements need tailored scoping, leave your contact details and our engineering team will prepare the right plan."
+                    : "This product is onboarding directly with our team. Leave your details to activate this exact configuration."}
                 </div>
                 <div className={styles.salesGrid}>
                   <input
@@ -406,13 +794,13 @@ export default function PlanRecommenderQuiz({
                       type="text"
                       value={leadBusiness}
                       onChange={(e) => setLeadBusiness(e.target.value)}
-                      placeholder="Business / Brand Name"
+                      placeholder="Business Name"
                       className={styles.salesInput}
                     />
                   )}
                 </div>
                 {leadError && <div className={styles.errorText}>{leadError}</div>}
-                <button type="submit" disabled={submittingLead} className="btn-primary">
+                <button type="submit" disabled={submittingLead} className={styles.primaryQuizBtn}>
                   {submittingLead ? (
                     <>
                       <Loader2 size={15} className={styles.spin} />
@@ -421,7 +809,7 @@ export default function PlanRecommenderQuiz({
                   ) : (
                     <>
                       <MessageSquare size={15} />
-                      <span>Talk to Sales</span>
+                      <span>Talk to Sales with My Answers</span>
                     </>
                   )}
                 </button>
