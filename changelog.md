@@ -24,6 +24,20 @@ v0.1.0 - v0.19.6 (Architecture & Component Evolution)
 
 ---
 
+## [v1.4.0] - 2026-12-31
+### SaaS Onboarding Promo Coupons & Meta Embedded Signup v5 Pre-Flight Guardrails
+
+* **Author / Contributor:** Himank Lalani
+* **Date:** 31 December 2026
+* **Feature / Modification:**
+  - **Website Onboarding Promo Coupons (`src/lib/tharoCoreClient.ts`, `src/app/onboarding/page.tsx`, `src/components/auth/AuthFlow.module.css`):** Added `?coupon=` query parameter + `sessionStorage` persistence (`tharo_pending_coupon`) across `/signup` and `/login`, deferred validation until authenticated (showing a quiet pending-code hint before sign-in), collapsible coupon entry with live subtotal, discount, `Total due today` summary + standard monthly renewal note, and `freeActivation` (`provider: 'coupon_comp'`) handling without opening Cashfree.
+  - **Meta Embedded Signup v5 Pre-Flight Modal (`src/app/connect-whatsapp/page.tsx`):** Updated the WhatsApp connection checklist to separate universal prerequisites (Facebook admin session, clean number) from optional WhatsApp Business App Coexistence requirements, added a mobile-only desktop recommendation banner, and added a 1-click Pre-Flight Check dialog that launches `launchMetaEmbeddedSignupV5()` synchronously on confirmation.
+* **Why Added / Business Necessity:** Supports shareable promo codes (`https://tharo.tech/onboarding?coupon=CODE`) generated from Founder HQ and cuts WhatsApp onboarding drop-offs for salon owners.
+* **Decision Rationale & Architecture:** All discount math runs server-side via `/api/core/saas/coupons/validate` and `/api/core/saas/checkout` so pricing stays authoritative across `tharo.tech` and `salon.tharo.tech`.
+* **Verification:** `npx tsc --noEmit` PASS (`0` errors), `npm run build` PASS (37/37 static routes).
+
+---
+
 ## [v1.3.1] - 2026-12-29
 ### Align Meta Embedded Signup JS SDK Default to Graph API `v27.0`
 

@@ -613,6 +613,149 @@
   margin: 0;
 }
 
+.couponBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 22, 22, 0.09);
+  background: #ffffff;
+}
+
+.couponToggleBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--bg-forest);
+  text-align: left;
+  cursor: pointer;
+}
+
+.couponRow {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.couponInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 0.7rem;
+  border-radius: 9px;
+  border: 1px solid rgba(22, 22, 22, 0.14);
+  background: #faf9f3;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dark);
+}
+
+.couponAppliedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.couponCodeBadge {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--bg-forest);
+}
+
+.couponBreakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(22, 22, 22, 0.08);
+  font-size: 0.8rem;
+}
+
+.couponLine {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-dark-muted);
+}
+
+.couponTotalLine {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-dark);
+  padding-top: 0.25rem;
+}
+
+.couponRenewalNote {
+  font-size: 0.73rem;
+  color: var(--text-dark-muted);
+  line-height: 1.4;
+}
+
+.couponErrorText {
+  font-size: 0.76rem;
+  color: #b42318;
+  line-height: 1.35;
+}
+
+.mobileDesktopTip {
+  display: none;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(13, 59, 46, 0.18);
+  background: #f4f7f5;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: #1f332c;
+}
+
+.preflightModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(16, 20, 18, 0.55);
+}
+
+.preflightModalCard {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 1px solid rgba(22, 22, 22, 0.1);
+  background: #ffffff;
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.preflightGroupTitle {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bg-forest);
+  margin-bottom: 0.4rem;
+}
+
+@media (max-width: 768px) {
+  .mobileDesktopTip {
+    display: block;
+  }
+}
+
 /* Segmented Mode Tabs */
 .modeTabs {
   display: inline-grid;

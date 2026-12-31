@@ -13,6 +13,7 @@ import {
   MessageSquare,
   RefreshCw,
   ShieldAlert,
+  X,
 } from "lucide-react";
 import styles from "@/components/auth/AuthFlow.module.css";
 import OnboardingStepper from "@/components/auth/OnboardingStepper";
@@ -48,9 +49,18 @@ function formatModeLabel(mode?: string | null): string {
 }
 
 const PREFLIGHT_STEPS = [
-  "Update WhatsApp Business App on your phone to the latest version.",
-  "Ensure no conflicting provider is linked under Settings > Business Platform.",
-  "Keep Meta Business Manager admin access ready to approve permissions.",
+  {
+    scope: "All connections",
+    text: "Sign in to your Facebook Business admin account in this browser first (keep 2FA handy), and ensure this number is not tied to an old provider.",
+  },
+  {
+    scope: "If keeping your existing WhatsApp Business App (Coexistence)",
+    text: "Update WhatsApp Business App on your phone and confirm Settings > Account > Business Platform is empty.",
+  },
+  {
+    scope: "If keeping your existing WhatsApp Business App (Coexistence)",
+    text: "Turn off Automatic Events and Automatic Labels before scanning the QR, and choose your chat history import preference carefully (locked after connecting).",
+  },
 ] as const;
 
 function ConnectWhatsAppInner() {
@@ -65,6 +75,7 @@ function ConnectWhatsAppInner() {
   const [channelsState, setChannelsState] = useState<CoreChannelsResponse | null>(null);
   const [lineLabel, setLineLabel] = useState("Primary Business WhatsApp");
   const [launchingSignup, setLaunchingSignup] = useState(false);
+  const [preflightModalOpen, setPreflightModalOpen] = useState(false);
   const [syncingChannelId, setSyncingChannelId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -366,13 +377,21 @@ function ConnectWhatsAppInner() {
             )}
 
             <ol className={styles.guideList}>
-              {PREFLIGHT_STEPS.map((text, idx) => (
+              {PREFLIGHT_STEPS.map((step, idx) => (
                 <li key={idx} className={styles.guideItem}>
                   <span className={styles.guideNum}>0{idx + 1}</span>
-                  <span>{text}</span>
+                  <span>
+                    <strong>{step.scope}:</strong> {step.text}
+                  </span>
                 </li>
               ))}
             </ol>
+
+            <div className={styles.mobileDesktopTip}>
+              <strong>Tip:</strong> Connecting works smoothest on a laptop or desktop browser. On a
+              single phone, browser to WhatsApp switching can interrupt setup (or keep WhatsApp
+              Business open on a second phone).
+            </div>
 
             {!metaReady && (
               <div className={styles.alertInfo}>
@@ -412,7 +431,14 @@ function ConnectWhatsAppInner() {
               disabled={
                 launchingSignup || !metaReady || channelsState?.canSelfConnectChannel === false
               }
-              onClick={() => void handleLaunchEmbeddedSignup()}
+              onClick={() => {
+                if (!lineLabel.trim()) {
+                  setErrorMsg("Enter a descriptive label for your WhatsApp line first.");
+                  return;
+                }
+                setErrorMsg(null);
+                setPreflightModalOpen(true);
+              }}
               className={styles.primarySubmit}
             >
               {launchingSignup ? (
@@ -427,6 +453,108 @@ function ConnectWhatsAppInner() {
                 </>
               )}
             </button>
+
+            {preflightModalOpen && (
+              <div
+                className={styles.preflightModalOverlay}
+                onClick={() => setPreflightModalOpen(false)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="uncomplic8-preflight-title"
+                  className={styles.preflightModalCard}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className={styles.cardHeader}>
+                    <div>
+                      <h2 id="uncomplic8-preflight-title" className={styles.rowTitle}>
+                        Pre-Flight Check Before Meta Signup
+                      </h2>
+                      <p className={styles.rowMeta}>
+                        Confirm these items so your WhatsApp connection completes smoothly.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreflightModalOpen(false)}
+                      aria-label="Close Pre-Flight Check"
+                      className={styles.outlineBtn}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  <div className={styles.mobileDesktopTip}>
+                    <strong>Tip:</strong> Connecting works smoothest on a laptop or desktop browser.
+                    On a single phone, switching between browser and WhatsApp can interrupt setup
+                    (or keep WhatsApp Business open on a second phone).
+                  </div>
+
+                  <div>
+                    <div className={styles.preflightGroupTitle}>For All Connections</div>
+                    <ul className={styles.summaryHighlights}>
+                      <li>
+                        <span>
+                          Log into your Facebook Business admin account in this browser (keep 2FA
+                          handy).
+                        </span>
+                      </li>
+                      <li>
+                        <span>
+                          Ensure this phone number is not tied to another WhatsApp provider or
+                          inactive Business Account.
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div>
+                    <div className={styles.preflightGroupTitle}>
+                      If Keeping Your Existing WhatsApp Business App (Coexistence)
+                    </div>
+                    <ul className={styles.summaryHighlights}>
+                      <li>
+                        <span>Update WhatsApp Business App to the latest version.</span>
+                      </li>
+                      <li>
+                        <span>
+                          Confirm phone Settings &gt; Account &gt; Business Platform is empty.
+                        </span>
+                      </li>
+                      <li>
+                        <span>
+                          Turn off Automatic Events and Automatic Labels before scanning the QR
+                          code, and review your chat history import choice (locked after setup).
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className={styles.rowActions}>
+                    <button
+                      type="button"
+                      onClick={() => setPreflightModalOpen(false)}
+                      className={styles.outlineBtn}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={launchingSignup}
+                      onClick={() => {
+                        setPreflightModalOpen(false);
+                        void handleLaunchEmbeddedSignup();
+                      }}
+                      className={styles.smallPrimaryBtn}
+                    >
+                      <span>Continue to Meta Signup</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {connectedChannels.length > 0 && (
               <div className={styles.listStack}>

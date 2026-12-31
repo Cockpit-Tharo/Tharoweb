@@ -19,6 +19,7 @@ import {
   Scissors,
   ShieldAlert,
   Stethoscope,
+  Tag,
 } from "lucide-react";
 import styles from "@/components/auth/AuthFlow.module.css";
 import OnboardingStepper from "@/components/auth/OnboardingStepper";
@@ -28,6 +29,7 @@ import {
   CanonicalVerticalKey,
   CoreCheckoutStatusResponse,
   CoreWorkspaceSummary,
+  SaasCouponPreview,
   SaasPlanTier,
   VerticalCatalogDefinition,
   completeDevSaasOrder,
@@ -40,8 +42,11 @@ import {
   submitPublicWebsiteLead,
   switchWorkspace,
   tryRefreshSession,
+  validateSaasCoupon,
 } from "@/lib/tharoCoreClient";
 import { openCashfreeCheckout } from "@/lib/cashfreeClient";
+
+const PENDING_COUPON_STORAGE_KEY = "tharo_pending_coupon";
 
 function resolveInitialPlan(raw: string | null): string {
   const p = String(raw || "").trim().toLowerCase();
@@ -81,6 +86,7 @@ function OnboardingContent() {
   const orderIdParam = searchParams.get("orderId") || "";
   const verticalParam = searchParams.get("vertical") || searchParams.get("sector") || "";
   const planParam = searchParams.get("plan") || "";
+  const couponParam = (searchParams.get("coupon") || "").trim().toUpperCase();
   const lockedParam = searchParams.get("locked") === "1";
 
   const [industryUnlocked, setIndustryUnlocked] = useState(false);
@@ -100,6 +106,13 @@ function OnboardingContent() {
     verticalParam ? mapSectorSlugToCoreVertical(verticalParam) : "salon"
   );
   const [planTier, setPlanTier] = useState<string>(resolveInitialPlan(planParam));
+
+  const [pendingCouponCode, setPendingCouponCode] = useState<string>("");
+  const [couponOpen, setCouponOpen] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<SaasCouponPreview | null>(null);
+  const [couponValidating, setCouponValidating] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -192,6 +205,71 @@ function OnboardingContent() {
     activeCatalog.plans.find((p) => p.id === planTier) || activeCatalog.plans[0];
   const isSalesOnly = isComingSoon || selectedPlan?.priceInr === null;
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (couponParam) {
+      window.sessionStorage.setItem(PENDING_COUPON_STORAGE_KEY, couponParam);
+      setPendingCouponCode(couponParam);
+      setCouponInput(couponParam);
+      setCouponOpen(true);
+      return;
+    }
+    const stored = (window.sessionStorage.getItem(PENDING_COUPON_STORAGE_KEY) || "")
+      .trim()
+      .toUpperCase();
+    if (stored) {
+      setPendingCouponCode(stored);
+      setCouponInput(stored);
+      setCouponOpen(true);
+    }
+  }, [couponParam]);
+
+  const validateCouponCode = async (rawCode: string, targetVertical: string, targetPlan: string) => {
+    const clean = rawCode.trim().replace(/\s+/g, "").toUpperCase();
+    if (!clean) {
+      setAppliedCoupon(null);
+      setCouponError(null);
+      return;
+    }
+    setCouponValidating(true);
+    setCouponError(null);
+    try {
+      const res = await validateSaasCoupon({
+        code: clean,
+        orderType: "new_workspace",
+        vertical: targetVertical,
+        planTier: targetPlan,
+      });
+      setAppliedCoupon(res.coupon);
+      setCouponInput(res.coupon.code);
+      setPendingCouponCode(res.coupon.code);
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem(PENDING_COUPON_STORAGE_KEY, res.coupon.code);
+      }
+    } catch (err: unknown) {
+      setAppliedCoupon(null);
+      setCouponError(err instanceof Error ? err.message : "Coupon code could not be applied.");
+    } finally {
+      setCouponValidating(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated || isSalesOnly || !pendingCouponCode) return;
+    void validateCouponCode(pendingCouponCode, activeCatalog.vertical, selectedPlan.id);
+    // Re-validate automatically after sign-in or whenever plan/vertical changes
+  }, [isAuthenticated, isSalesOnly, pendingCouponCode, activeCatalog.vertical, selectedPlan.id]);
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setPendingCouponCode("");
+    setCouponError(null);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(PENDING_COUPON_STORAGE_KEY);
+    }
+  };
+
   const handleSaveActivationOrSalesLead = async (
     source: "waitlist" | "custom_quote" | "billing_fallback"
   ) => {
@@ -231,8 +309,17 @@ function OnboardingContent() {
         workspaceName: workspaceName.trim(),
         vertical: activeCatalog.vertical as CanonicalVerticalKey,
         planTier: selectedPlan.id as SaasPlanTier,
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
         returnUrl: `${window.location.origin}/onboarding`,
       });
+
+      if (res.freeActivation) {
+        if (typeof window !== "undefined") {
+          window.sessionStorage.removeItem(PENDING_COUPON_STORAGE_KEY);
+        }
+        router.replace(`/onboarding?orderId=${encodeURIComponent(res.orderId)}`);
+        return;
+      }
 
       if (res.simulated) {
         await completeDevSaasOrder(res.orderId);
@@ -301,10 +388,14 @@ function OnboardingContent() {
 
   if (!isAuthenticated) {
     const qs = new URLSearchParams();
-    qs.set("next", "/onboarding");
+    const nextPath = pendingCouponCode
+      ? `/onboarding?coupon=${encodeURIComponent(pendingCouponCode)}`
+      : "/onboarding";
+    qs.set("next", nextPath);
     if (verticalParam) qs.set("vertical", verticalParam);
     if (planParam) qs.set("plan", planParam);
     if (lockedParam) qs.set("locked", "1");
+    if (pendingCouponCode) qs.set("coupon", pendingCouponCode);
 
     return (
       <section className={styles.pageSection}>
@@ -333,6 +424,11 @@ function OnboardingContent() {
               <p className={styles.pageSubtitle}>
                 Sign in or register before choosing your plan and connecting WhatsApp.
               </p>
+              {pendingCouponCode && (
+                <p className={styles.rowMeta} style={{ marginTop: "0.45rem" }}>
+                  Code <strong>{pendingCouponCode}</strong> will apply after sign-in.
+                </p>
+              )}
             </div>
             <Link href={`/signup?${qs.toString()}`} className={styles.primarySubmit}>
               <span>Create account</span>
@@ -696,6 +792,88 @@ function OnboardingContent() {
                 </span>
               </div>
 
+              {!isSalesOnly && selectedPlan.priceInr !== null && (
+                <div className={styles.couponBox}>
+                  {!couponOpen && !appliedCoupon ? (
+                    <button
+                      type="button"
+                      onClick={() => setCouponOpen(true)}
+                      className={styles.couponToggleBtn}
+                    >
+                      Have a coupon code?
+                    </button>
+                  ) : (
+                    <>
+                      {appliedCoupon ? (
+                        <>
+                          <div className={styles.couponAppliedRow}>
+                            <span className={styles.couponCodeBadge}>
+                              <Tag size={12} style={{ display: "inline", marginRight: "4px" }} />
+                              {appliedCoupon.code}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleRemoveCoupon}
+                              className={styles.textBtn}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          <div className={styles.couponBreakdown}>
+                            <div className={styles.couponLine}>
+                              <span>Subtotal</span>
+                              <span>₹{appliedCoupon.originalAmountInr.toLocaleString("en-IN")}</span>
+                            </div>
+                            <div className={styles.couponLine}>
+                              <span>Discount ({appliedCoupon.code})</span>
+                              <span>-₹{appliedCoupon.discountInr.toLocaleString("en-IN")}</span>
+                            </div>
+                            <div className={styles.couponTotalLine}>
+                              <span>Total due today</span>
+                              <span>₹{appliedCoupon.finalAmountInr.toLocaleString("en-IN")}</span>
+                            </div>
+                            <span className={styles.couponRenewalNote}>
+                              Standard monthly renewal (₹
+                              {Number(selectedPlan.priceInr).toLocaleString("en-IN")}/
+                              {selectedPlan.billingUnit}) applies after this payment.
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className={styles.couponRow}>
+                            <input
+                              type="text"
+                              placeholder="COUPON CODE"
+                              value={couponInput}
+                              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                              className={styles.couponInput}
+                            />
+                            <button
+                              type="button"
+                              disabled={couponValidating || couponInput.trim().length < 2}
+                              onClick={() =>
+                                void validateCouponCode(
+                                  couponInput,
+                                  activeCatalog.vertical,
+                                  selectedPlan.id
+                                )
+                              }
+                              className={styles.smallPrimaryBtn}
+                            >
+                              {couponValidating ? "Checking..." : "Apply"}
+                            </button>
+                          </div>
+                          {couponError && (
+                            <span className={styles.couponErrorText}>{couponError}</span>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
               {selectedPlan.highlights?.length > 0 && (
                 <ul className={styles.summaryHighlights}>
                   {selectedPlan.highlights.slice(0, 4).map((item, i) => (
@@ -743,11 +921,19 @@ function OnboardingContent() {
                       <span>Talk to sales</span>
                       <ArrowRight size={15} />
                     </>
+                  ) : appliedCoupon?.isFreeCouponActivation ? (
+                    <>
+                      <CheckCircle2 size={15} />
+                      <span>Activate Workspace (₹0)</span>
+                    </>
                   ) : (
                     <>
                       <CreditCard size={15} />
                       <span>
-                        Pay ₹{Number(selectedPlan.priceInr).toLocaleString("en-IN")}
+                        Pay ₹
+                        {Number(
+                          appliedCoupon ? appliedCoupon.finalAmountInr : selectedPlan.priceInr
+                        ).toLocaleString("en-IN")}
                       </span>
                     </>
                   )}

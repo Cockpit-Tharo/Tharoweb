@@ -175,14 +175,32 @@ export interface CoreChannelSummary {
   connectedAt?: string | null;
 }
 
+export interface SaasCouponPreview {
+  couponId: string;
+  code: string;
+  title: string;
+  discountType: "percent" | "flat_inr";
+  discountValue: number;
+  maxDiscountInr: number | null;
+  originalAmountInr: number;
+  discountInr: number;
+  finalAmountInr: number;
+  isFreeCouponActivation: boolean;
+  allowFreeActivation: boolean;
+}
+
 export interface CoreCheckoutResponse {
   success: boolean;
+  freeActivation?: boolean;
   orderId: string;
-  paymentSessionId: string;
+  paymentSessionId?: string;
   environment?: "sandbox" | "production";
   simulated?: boolean;
   checkoutUrl: string;
   amountInr: number;
+  originalAmountInr?: number;
+  discountInr?: number;
+  couponCode?: string | null;
   currency: string;
   planTier: SaasPlanTier;
   vertical: CanonicalVerticalKey;
@@ -708,10 +726,24 @@ export async function submitPublicWebsiteLead(input: WebsiteLeadPayload): Promis
   });
 }
 
+export async function validateSaasCoupon(input: {
+  code: string;
+  orderType?: "new_workspace" | "plan_upgrade" | "pipo_credit_pack" | "calling_credit_pack" | "india_did_activation";
+  vertical?: CanonicalVerticalKey | string;
+  planTier?: SaasPlanTier | string;
+  packId?: string;
+}): Promise<{ success: boolean; valid: boolean; coupon: SaasCouponPreview }> {
+  return coreRequest("/saas/coupons/validate", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export async function createSaasCheckoutOrder(input: {
   workspaceName: string;
   vertical: CanonicalVerticalKey;
   planTier: SaasPlanTier;
+  couponCode?: string;
   returnUrl?: string;
 }): Promise<CoreCheckoutResponse> {
   const returnUrl =
