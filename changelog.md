@@ -24,6 +24,20 @@ v0.1.0 - v0.19.6 (Architecture & Component Evolution)
 
 ---
 
+## [v1.4.1] - 2027-01-02
+### Updated Terms of Service (LLP Details) & Onboarding Consent Checkbox
+
+* **Author / Contributor:** Himank Lalani
+* **Date:** 02 January 2027
+* **Feature / Modification:**
+  - **Terms of Service (`src/app/terms/page.tsx`):** Added public-safe legal entity details (**Tharo Technologies LLP**, `LLPIN: ADE-0784`, incorporated under Section 12(1) of the Limited Liability Partnership Act, 2008 on November 13, 2026, Mumbai jurisdiction, `cockpit@tharo.tech`) without exposing PAN or TAN. Expanded to 10 sections covering account eligibility, 5-day setup commitment, Cashfree billing & 0% Meta markup, promo coupons, data ownership, WhatsApp opt-in indemnity, third-party dependencies, cancellations/refunds, liability cap, governing law, and 14-day update notice.
+  - **Pre-Payment Consent Checkbox (`src/app/onboarding/page.tsx`, `src/components/auth/AuthFlow.module.css`, `src/lib/tharoCoreClient.ts`):** Added an unchecked-by-default checkbox linking to `/terms`, `/privacy`, and `/refunds`, disabling checkout until checked and passing `termsAccepted: true` with `termsVersion: "2027-01-02"`.
+* **Why Added / Business Necessity:** Ensures explicit pre-payment consent for chargeback defense and aligns public legal pages with the incorporated LLP entity.
+* **Decision Rationale & Architecture:** Reuses existing `/terms`, `/privacy`, `/refunds`, and `/data-deletion` routes rather than duplicating legal pages, opening links in new tabs so onboarding form state is never lost.
+* **Verification:** `npx tsc --noEmit` PASS (`0` errors), `npm run build` PASS (37/37 static routes).
+
+---
+
 ## [v1.4.0] - 2026-12-31
 ### SaaS Onboarding Promo Coupons & Meta Embedded Signup v5 Pre-Flight Guardrails
 

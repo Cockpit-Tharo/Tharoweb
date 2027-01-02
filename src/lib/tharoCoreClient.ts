@@ -744,6 +744,8 @@ export async function createSaasCheckoutOrder(input: {
   vertical: CanonicalVerticalKey;
   planTier: SaasPlanTier;
   couponCode?: string;
+  termsAccepted?: boolean;
+  termsVersion?: string;
   returnUrl?: string;
 }): Promise<CoreCheckoutResponse> {
   const returnUrl =

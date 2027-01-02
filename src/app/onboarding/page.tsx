@@ -113,6 +113,7 @@ function OnboardingContent() {
   const [appliedCoupon, setAppliedCoupon] = useState<SaasCouponPreview | null>(null);
   const [couponValidating, setCouponValidating] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -301,6 +302,11 @@ function OnboardingContent() {
       return;
     }
 
+    if (!isSalesOnly && !acceptedTerms) {
+      setErrorMsg("Please accept the Terms of Service, Privacy Policy, and Refunds Policy to continue.");
+      return;
+    }
+
     setErrorMsg(null);
     setIsSubmitting(true);
 
@@ -310,6 +316,8 @@ function OnboardingContent() {
         vertical: activeCatalog.vertical as CanonicalVerticalKey,
         planTier: selectedPlan.id as SaasPlanTier,
         ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
+        termsAccepted: true,
+        termsVersion: "2027-01-02",
         returnUrl: `${window.location.origin}/onboarding`,
       });
 
@@ -885,10 +893,36 @@ function OnboardingContent() {
                 </ul>
               )}
 
+              {!isSalesOnly && (
+                <label className={styles.termsConsentLabel}>
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    className={styles.termsConsentCheckbox}
+                  />
+                  <span>
+                    I agree to the{" "}
+                    <Link href="/terms" target="_blank" rel="noopener noreferrer" className={styles.termsConsentLink}>
+                      Terms of Service
+                    </Link>
+                    ,{" "}
+                    <Link href="/privacy" target="_blank" rel="noopener noreferrer" className={styles.termsConsentLink}>
+                      Privacy Policy
+                    </Link>
+                    , and{" "}
+                    <Link href="/refunds" target="_blank" rel="noopener noreferrer" className={styles.termsConsentLink}>
+                      Refunds &amp; Cancellation Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
+              )}
+
               {!isSalesOnly && !cashfreeConfigured ? (
                 <button
                   type="button"
-                  disabled={isSubmitting || workspaceName.trim().length < 2}
+                  disabled={isSubmitting || workspaceName.trim().length < 2 || !acceptedTerms}
                   onClick={() => void handleSaveActivationOrSalesLead("billing_fallback")}
                   className={styles.primarySubmit}
                 >
@@ -908,7 +942,11 @@ function OnboardingContent() {
                 <button
                   type="submit"
                   form="onboarding-checkout-form"
-                  disabled={isSubmitting || workspaceName.trim().length < 2}
+                  disabled={
+                    isSubmitting ||
+                    workspaceName.trim().length < 2 ||
+                    (!isSalesOnly && !acceptedTerms)
+                  }
                   className={styles.primarySubmit}
                 >
                   {isSubmitting ? (
